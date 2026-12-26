@@ -314,7 +314,7 @@ async function load() {
     const before = state.get('trace') ?? state.get('pick')
     history.pushState(null,'',href)
     draw()
-    if (before !== (state.get('trace') ?? state.get('pick'))) scrollTo(0,0)
+    if (before !== (state.get('trace') ?? state.get('pick')) && !(state.get('pane') === 'calls' && state.has('call'))) scrollTo(0,0)
   })
   addEventListener('keydown',e => {
     if (e.key === 'Escape' && !document.querySelector('.log[open]')) document.querySelector('main .close')?.click()

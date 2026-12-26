@@ -1,7 +1,7 @@
 // Biggest costs, Longest runs and Trend.
 import { share } from './costs.mjs'
 import { buckets, cut, edges, rank, total } from './totals.mjs'
-import { arrow, clock, costAmount, priceLabel, count, date, dayName, dur, esc, items, link, marked, meter, midnight, money, monday, now, panel, period, ribbon, right, rule, small, spread, stat, state, tokenCosts, when } from './lens.mjs'
+import { arrow, clock, costAmount, priceLabel, count, date, dayName, dur, esc, items, byKey, link, marked, meter, midnight, money, monday, now, panel, period, ribbon, right, rule, small, spread, stat, state, tokenCosts, when } from './lens.mjs'
 
 const COST_NOTE = 'Usage at API list prices · Your subscription bill and limits are separate.'
 const TIME_NOTE = 'Runtime adds up across prompts. Overlapping runs can count more than once.'
@@ -11,7 +11,14 @@ const rowCost = t => costAmount(t)+partial(t)
 const runtime = item => { const t = total([item]); return t.combined ? (t.combined > t.recorded+1 ? '≈' : '')+dur(t.combined) : '—' }
 const name = item => item.kind === 'prompt' ? item.prompt : 'Work outside a conversation'+(item.prompt ? ' · first text: '+item.prompt : '')
 const project = item => esc(item.project ?? 'Unknown project')
-export const open = item => link({ trace: item.key, pane: state.get('tab') !== 'time' ? 'overview' : !item.runs.length && item.estimate.length ? 'elapsed' : 'time' })
+export function open(item) {
+  // A model row contains just its calls in this period. Trace numbers refer to the full prompt.
+  if (state.get('by') === 'model' && state.has('in') && item.calls.length) {
+    const largest = item.calls.reduce((a,b) => (b.dollars ?? 0) > (a.dollars ?? 0) ? b : a)
+    return link({ trace: item.key, pane: 'calls', call: byKey.get(item.key).calls.indexOf(largest)+1 })
+  }
+  return link({ trace: item.key, pane: state.get('tab') !== 'time' ? 'overview' : !item.runs.length && item.estimate.length ? 'elapsed' : 'time' })
+}
 const percent = (n,all) => all ? (100*n/all).toFixed(1).replace(/\.0$/,'')+'%' : '0%'
 
 // At most 60 bars: a longer list shows the largest of each group of neighbours.
