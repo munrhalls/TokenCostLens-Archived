@@ -92,9 +92,9 @@ function estimate(item) {
   return item.runs.reduce((list,r) => list.flatMap(s => [{ from: s.from, to: Math.min(s.to,r.from) },{ from: Math.max(s.from,r.to), to: s.to }].filter(x => x.to > x.from)),spans)
 }
 
-export async function readPrompts(findings = []) {
+export async function readPrompts(findings = [], resets) {
   const claudeLogs = [], codexLogs = []
-  await readClaude(findings,undefined,[],claudeLogs)
+  await readClaude(findings,undefined,[],claudeLogs,resets)
   await readCodex(findings,[],codexLogs)
   const all = list()
   claude(claudeLogs,all)

@@ -95,12 +95,14 @@ function toolRow() {
   const resets = providers.filter(of => !tool() || of === tool()).flatMap(of => Object.entries(LIMITS).filter(([,[key]]) => limits[TOOLS[of]]?.[key]).map(([period,[,label]]) =>
     `<a class="${of === tool() && period === name ? 'on' : ''}" href="${link({ tool: both ? of : undefined, period, unit: undefined, in: undefined, ...of !== tool() && { conversation: undefined } })}">${tool() ? label[0].toUpperCase()+label.slice(1) : (of === 'claude' ? 'Claude ' : 'Codex ')+label}</a>`))
   const claude = limits['Claude Code']
-  const setup = tool() !== 'codex' && providers.includes('claude') && (!claude?.five || !claude?.week) && quotaCommand
-    ? `<details class="setup"><summary>Claude reset setup</summary>
-      <p>Claude Code reports reset times through its status line. If you already have one, keep it and pass a copy of its JSON input to <code>${esc(quotaCommand)}</code>.</p>
+  const setup = providers.includes('claude') && (!claude?.five || !claude?.week) && quotaCommand
+    ? `<details class="setup"><summary>Show Claude resets</summary>
+      <p>Run <code>/usage</code> in Claude Code, then click <b>Refresh</b> here. TokenCostLens reads the reset times saved in the local log. No restart or new prompt needed.</p>
+      <details><summary>Optional automatic updates via the status line</summary>
+      <p>If you already have a status line, keep it and pass a copy of its JSON input to <code>${esc(quotaCommand)}</code>.</p>
       <p>Without a status line, add this property inside the braces of <code>~/.claude/settings.json</code> (or your configured settings file).</p>
       <pre>${esc('"statusLine": '+JSON.stringify({ type: 'command', command: quotaCommand },null,2))}</pre>
-      <p>Restart Claude Code, send a prompt and reload here. Each reset appears when Claude reports it.</p></details>` : ''
+      <p>Restart Claude Code, send a prompt and reload here. Each reset appears when Claude reports it.</p></details></details>` : ''
   return tools || resets.length || setup ? '<div class="toolRow">'+tools+(resets.length ? '<div class="flex">'+small('Since last reset')+'<div class="switch">'+resets.join('')+'</div></div>' : '')+setup+'</div>' : ''
 }
 

@@ -35,7 +35,9 @@ const quotaCommand = 'node '+scriptWord(fileURLToPath(new URL('./claude-quota.mj
 let last, pending
 export function usage(fresh) {
   if (last && !fresh && Date.now()-last.data.now < 60000) return last
-  return pending ??= Promise.all([readPrompts(),readLimits()]).then(([items,limits]) => {
+  const resets = []
+  return pending ??= readPrompts([],resets).then(async items => {
+    const limits = await readLimits(Date.now(),resets)
     const { files, data } = pack(items)
     return last = { files, data: { now: Date.now(), limits, quotaCommand, ...data } }
   }).finally(() => { pending = undefined })

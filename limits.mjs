@@ -1,5 +1,5 @@
-// When did each limit last reset? Only what the two tools wrote down themselves: Claude Code through its
-// status line (claude-quota.mjs), Codex in its own logs. { '<tool>': { five: time, week: time } }
+// When did each limit last reset? Only what the two tools wrote down themselves: Claude Code through /usage
+// or its status line (claude-quota.mjs), Codex in its own logs. { '<tool>': { five: time, week: time } }
 import { open, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readClaudeQuota } from './claude-quota.mjs'
@@ -39,11 +39,15 @@ async function codexResets() {
   return latest
 }
 
-export async function readLimits(now = Date.now()) {
+export async function readLimits(now = Date.now(), reports = []) {
   const claude = {}
+  function record(name,time,reset) {
+    if (time <= now && !(claude[name]?.time >= time)) claude[name] = { time, reset }
+  }
+  for (const { name, time, reset } of reports) record(name,time,reset)
   for (const r of await readClaudeQuota().catch(() => [])) {
-    if (r.primary) claude.five = r.primary
-    if (r.secondary) claude.week = r.secondary
+    if (r.primary) record('five',r.time,r.primary.reset)
+    if (r.secondary) record('week',r.time,r.secondary.reset)
   }
   const result = {}
   for (const [tool,found] of [['Claude Code',claude],['Codex',await codexResets().catch(() => ({}))]]) for (const name of ['five','week']) {
