@@ -152,7 +152,9 @@ export function modal(heading,sub,content,close) {
 }
 
 function picker() {
-  const first = state.get('a'), p = period(first ?? undefined), last = midnight(p.to-1)
+  // Keep the draft in the picker until Apply. Closing leaves period and unit intact.
+  const draft = state.get('a') ?? undefined, first = draft?.includes('..') ? undefined : draft
+  const p = period(draft), last = midnight(p.to-1)
   const days = new Map()
   for (const item of items) for (const call of item.calls) if (call.parts) days.set(midnight(call.time),(days.get(midnight(call.time)) ?? 0)+call.dollars)
   const most = Math.max(...days.values(),0)
@@ -166,8 +168,8 @@ function picker() {
       const inside = (i+1)+small(v === undefined ? '' : v < 1 ? Math.round(v*100)+'¢' : '$'+Math.round(v).toLocaleString('en-US'))
       const cls = 'day '+(t > now ? 'off' : level > .52 ? 'dark' : '')+(picked ? ' in' : '')
       if (t > now) return `<div class="${cls}">${inside}</div>`
-      const to = first ? { period: [first,name].sort().join('..'), a: undefined, unit: undefined } : { a: name }
-      return `<a class="${cls}" style="background-color:rgba(0,0,0,${level})" href="${link(to)}">${inside}</a>`
+      const selection = first ? [first,name].sort().join('..') : name
+      return `<a class="${cls}" style="background-color:rgba(0,0,0,${level})" href="${link({ a: selection })}">${inside}</a>`
     }).join('')
     return '<div><h3>'+at(+start,{ month: 'long', year: 'numeric' })+'</h3><div class="grid">'+['Mo','Tu','We','Th','Fr','Sa','Su'].map(small).join('')+'<div></div>'.repeat((start.getDay()+6)%7)+cells+'</div></div>'
   }
@@ -176,8 +178,8 @@ function picker() {
   const sum = total(cut(items,p))
   return modal('<h1>Choose a period</h1>','Darker days indicate more usage at API list prices. Select a day or the two ends of a range.',
     '<div class="switch">'+choices+'</div><div class="duo">'+month(1)+month(0)+'</div>'+rule+
-    spread('<h3>'+(first ? date(p.from)+' · select another day for a range' : when(p.from)+'　→　'+when(p.to))+'</h3>'+small('Local time'),
-      `<div class="flex"><h2>${costAmount(sum)}</h2><a class="btn primary" href="${link({ pick: undefined, a: undefined, ...first && { period: first, unit: undefined } })}">${first ? 'Apply day' : 'Apply range'}　→</a></div>`),
+    spread('<h3>'+(draft ? p.label+(first ? ' · select another day for a range' : '') : when(p.from)+'　→　'+when(p.to))+'</h3>'+small('Local time'),
+      `<div class="flex"><h2>${costAmount(sum)}</h2><a class="btn primary" href="${link({ pick: undefined, a: undefined, ...draft && { period: draft, unit: undefined } })}">${first ? 'Apply day' : 'Apply range'}　→</a></div>`),
     link({ pick: undefined, a: undefined }))
 }
 
