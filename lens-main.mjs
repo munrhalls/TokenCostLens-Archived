@@ -53,6 +53,11 @@ function groupName(key,by) {
   const first = items.filter(i => i.session === key).sort((a,b) => (a.kind !== 'prompt')-(b.kind !== 'prompt') || a.start-b.start)[0]
   return first ? name(first) : key
 }
+export function conversationChip() {
+  const key = state.get('conversation')
+  if (!key) return ''
+  return `<div class="chip"><b class="clip">Conversation: ${esc(groupName(key,'conversation').slice(0,300))}</b><a href="${link({ conversation: undefined, all: undefined })}">All conversations　×</a></div>`
+}
 const byRow = (by,time) => '<div class="switch">'+[[undefined,'Prompts'],...Object.entries(GROUPS)].filter(([key]) => !(time && key === 'model'))
   .map(([key,label]) => `<a class="${key === by ? 'on' : ''}" href="${link({ by: key, in: undefined, all: undefined })}">${label}</a>`).join('')+'</div>'
 
@@ -67,7 +72,7 @@ function groupList(inside,by,time,all) {
     const value = time ? (sum.combined > sum.recorded+1 ? '≈' : '')+dur(sum.combined) : costAmount(sum)
     const portion = !all || (!time && sum.calls === sum.unpriced) ? '' : small(share(sum[field],all))
     return row([i+1,'<h3 class="clip">'+esc(groupName(key,by).slice(0,300))+'</h3><small class="clip">'+sub+'</small>',meter(sum[field]/most)+small(count(sum.calls,'call')),
-      right(sum.prompts.toLocaleString('en-US')),right('<span class="value">'+value+'</span>'+portion),arrow],'row','a',` data-open="group" href="${link({ in: key, all: undefined })}"`)
+      right(sum.prompts.toLocaleString('en-US')),right('<span class="value">'+value+'</span>'+portion),arrow],'row','a',` data-open="group" href="${link(by === 'conversation' ? { conversation: key, by: undefined, all: undefined } : { in: key, all: undefined })}"`)
   }).join('')
   return { message: !part ? '' : rule+'<h2>'+count(top.length,word)+' accounted for <span class="accent">'+percent(part,all)+'</span> of '+(time ? 'combined runtime' : 'usage')+'.</h2>'+ribbon(top.map(g => g.sum[field]),Math.max(0,all-part)),
     table: panel(head+list,'table')+(rows.length > 8 ? panel(spread('<h3>'+(everything ? 'All ' : 'Other ')+count(everything ? rows.length : rows.length-8,word)+'</h3>',`<a class="btn" href="${link({ all: everything ? undefined : 1 })}">${everything ? 'Show fewer　⌃' : 'Show all　⌄'}</a>`)) : '') }
@@ -81,7 +86,7 @@ function topConversation(inside,all) {
   }
   const { key, list, sum } = top
   const label = sum.prompts ? 'Costliest conversation' : 'Costliest session'
-  return `<a class="leader" href="${link({ by: 'conversation', in: key, all: undefined })}">
+  return `<a class="leader" href="${link({ conversation: key, all: undefined })}">
     <div class="clip">${small(label+' · '+esc(list[0].provider)+' · '+project(list[0]))}<b>${esc(groupName(key,'conversation').slice(0,300))}</b></div>
     <div class="right"><b class="accent">${money(sum.dollars)} · ${share(sum.dollars,all)}</b>${small(count(sum.prompts,'prompt')+' · '+count(sum.calls,'call'))}</div>${arrow}</a>`
 }
@@ -117,7 +122,7 @@ export function biggest() {
     '<div class="summary">'+stat(prompts,sum.prompts === 1 ? 'Prompt' : 'Prompts')+other+'</div>')
   const groups = by && !only ? groupList(inside,by,time,all) : undefined
   let message = groups?.message ?? ''
-  if (!by && !time && all) message = topConversation(inside,all)
+  if (!by && !time && all && !state.has('conversation')) message = topConversation(inside,all)
   if (!groups && time && part) message = rule+'<h2>'+count(shown.length,'prompt')+' accounted for <span class="accent">'+percent(part,all)+'</span> of combined runtime.</h2>'+
     ribbon(values,rest)+spread('<b>'+dur(part)+'</b> · '+count(shown.length,'longest run'),dur(rest)+' · Everything else')
   const missing = typed.filter(i => !i.runs.length).length

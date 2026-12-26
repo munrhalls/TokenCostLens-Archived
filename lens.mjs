@@ -1,7 +1,7 @@
 // The address holds the state. This draws the frame, the period and the calendar.
 import { money as dollars, share } from './costs.mjs'
 import { cut, total } from './totals.mjs'
-import { biggest, trend } from './lens-main.mjs'
+import { biggest, conversationChip, trend } from './lens-main.mjs'
 import { trace } from './lens-trace.mjs'
 import { compare, comparePair } from './lens-compare.mjs'
 import { repeated, repeatedOpen } from './lens-repeated.mjs'
@@ -87,10 +87,10 @@ function toolRow() {
   const tools = !both ? (providers.length ? '<b>'+TOOLS[providers[0]]+'</b>' : '') : '<div class="switch">'+[undefined,...providers].map(of => {
     const fallback = LIMITS[name] && !limits[TOOLS[of]]?.[LIMITS[name][0]]
     const label = fallback ? ' · 24h' : '<span class="sum">'+amount(of)+'</span>'
-    return `<a class="${of === tool() ? 'on' : ''}" href="${link({ tool: of, in: undefined, ...fallback && { period: '24h', unit: undefined } })}">${of ? TOOLS[of] : 'Both'}${label}</a>`
+    return `<a class="${of === tool() ? 'on' : ''}" href="${link({ tool: of, in: undefined, ...of !== tool() && { conversation: undefined }, ...fallback && { period: '24h', unit: undefined } })}">${of ? TOOLS[of] : 'Both'}${label}</a>`
   }).join('')+'</div>'
   const resets = providers.filter(of => !tool() || of === tool()).flatMap(of => Object.entries(LIMITS).filter(([,[key]]) => limits[TOOLS[of]]?.[key]).map(([period,[,label]]) =>
-    `<a class="${of === tool() && period === name ? 'on' : ''}" href="${link({ tool: both ? of : undefined, period, unit: undefined, in: undefined })}">${tool() ? label[0].toUpperCase()+label.slice(1) : (of === 'claude' ? 'Claude ' : 'Codex ')+label}</a>`))
+    `<a class="${of === tool() && period === name ? 'on' : ''}" href="${link({ tool: both ? of : undefined, period, unit: undefined, in: undefined, ...of !== tool() && { conversation: undefined } })}">${tool() ? label[0].toUpperCase()+label.slice(1) : (of === 'claude' ? 'Claude ' : 'Codex ')+label}</a>`))
   const claude = limits['Claude Code']
   const setup = tool() !== 'codex' && providers.includes('claude') && (!claude?.five || !claude?.week) && quotaCommand
     ? `<details class="setup"><summary>Claude reset setup</summary>
@@ -110,7 +110,7 @@ function shell(body) {
   return `<header><img src="/logo.svg" alt=""><strong>TokenCostLens</strong><nav>${nav('costs','Costs')}${nav('time','Time')}</nav><aside><a href="/how-it-works">How it works</a><a href="/research">Research</a><a href="/about">About</a></aside></header>
   <div class="body"><div class="tools"><div class="switch">${views}</div>
     <div class="refresh"><small role="status">Updated ${date(now)}, ${at(now,{ timeStyle: 'medium' })}</small><button type="button" class="btn">Refresh</button></div>
-    <div class="date">${step(-1,'‹')}<a href="${link({ pick: 1, a: undefined })}">${esc(p.label)}　⌄</a>${step(1,'›')}</div></div>${toolRow()}${body}</div>`
+    <div class="date">${step(-1,'‹')}<a href="${link({ pick: 1, a: undefined })}">${esc(p.label)}　⌄</a>${step(1,'›')}</div></div>${toolRow()}${conversationChip()}${body}</div>`
 }
 
 export function modal(heading,sub,content,close) {
@@ -173,10 +173,17 @@ function draw() {
       history.replaceState(null,'','?'+state)
     }
   }
+  // Older conversation links stored the selection in the grouping controls.
+  if (state.get('by') === 'conversation' && state.get('in')) {
+    state.set('conversation',state.get('in'))
+    state.delete('by')
+    state.delete('in')
+  }
   const main = document.querySelector('main'), view = state.get('view') ?? 'biggest'
   document.body.className = state.get('tab') === 'time' ? 'time' : ''
   const item = byKey.get(state.get('trace'))
   items = item || !tool() ? every : every.filter(i => i.provider === TOOLS[tool()])
+  if (!item && state.has('conversation')) items = items.filter(i => i.session === state.get('conversation'))
   const opened = state.has('open') && { compare: comparePair, repeated: repeatedOpen }[view]
   if (LIMITS[state.get('period')] && period().name === '24h') state.delete('period')
   main.innerHTML = state.has('pick') ? picker() : !every.length ? shell('<p class="empty">No usage records found. <a href="/about">Check log folders and scan results →</a></p>') : item ? trace(item) : opened && opened() ||
