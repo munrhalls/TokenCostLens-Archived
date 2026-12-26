@@ -312,8 +312,19 @@ async function load() {
     if (!href?.startsWith('?') || event.ctrlKey || event.metaKey || event.shiftKey) return
     event.preventDefault()
     const before = state.get('trace') ?? state.get('pick')
-    history.pushState(null,'',href)
+    // Keep the originating row through tab changes and calls within a trace.
+    const origin = state.has('trace') ? history.state?.origin :
+      a.matches('[data-open="prompt"]') ? { href, y: scrollY } : undefined
+    history.pushState(new URLSearchParams(href).has('trace') ? { origin } : null,'',href)
     draw()
+    if (origin && !state.has('trace')) {
+      const row = [...document.querySelectorAll('a[data-open="prompt"]')].find(el => el.getAttribute('href') === origin.href)
+      if (row) {
+        row.focus({ preventScroll: true })
+        scrollTo(0,origin.y)
+        return
+      }
+    }
     if (before !== (state.get('trace') ?? state.get('pick')) && !(state.get('pane') === 'calls' && state.has('call'))) scrollTo(0,0)
   })
   addEventListener('keydown',e => {
