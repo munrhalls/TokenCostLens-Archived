@@ -1,7 +1,7 @@
 // Biggest costs, Longest runs and Trend.
 import { share } from './costs.mjs'
 import { buckets, cut, edges, rank, total } from './totals.mjs'
-import { arrow, clock, costAmount, count, date, dur, esc, items, link, marked, meter, midnight, money, monday, now, panel, period, ribbon, right, rule, small, spread, stat, state, tokenCosts, when } from './lens.mjs'
+import { arrow, clock, costAmount, priceLabel, count, date, dur, esc, items, link, marked, meter, midnight, money, monday, now, panel, period, ribbon, right, rule, small, spread, stat, state, tokenCosts, when } from './lens.mjs'
 
 const COST_NOTE = 'Usage at API list prices · Your subscription bill and limits are separate.'
 const TIME_NOTE = 'Runtime adds up across prompts. Overlapping runs can count more than once.'
@@ -95,7 +95,7 @@ function excludedCalls(inside,n,only) {
   if (!n) return ''
   const models = new Set()
   for (const item of inside) for (const call of item.calls) if (!call.parts) models.add(call.model ?? NONE)
-  const names = [...models].map(model => only ? esc(model) : `<a class="accent" href="${link({ by: 'model', in: model, all: undefined })}">${esc(model)} →</a>`)
+  const names = [...models].map(model => only ? esc(model) : `<a class="accent" href="${link({ view: 'biggest', by: 'model', in: model, all: undefined })}">${esc(model)} →</a>`)
   return 'Excluded '+count(n,'call')+' without a list price ('+names.join(', ')+'). '
 }
 
@@ -117,8 +117,7 @@ export function biggest() {
   const other = time
     ? stat(marked('period.dollars',sum.dollars,costAmount(sum)),'At API list prices')
     : stat(approx+marked('period.combined',sum.combined,dur(sum.combined)),'Combined runtime')
-  const label = sum.unpriced && sum.calls > sum.unpriced ? 'Partial total at API list prices' : 'Usage at API list prices'
-  const hero = spread('<div class="figure">'+figure+'</div>'+small(time ? 'Combined runtime' : label),
+  const hero = spread('<div class="figure">'+figure+'</div>'+small(time ? 'Combined runtime' : priceLabel(sum)),
     '<div class="summary">'+stat(prompts,sum.prompts === 1 ? 'Prompt' : 'Prompts')+other+'</div>')
   const groups = by && !only ? groupList(inside,by,time,all) : undefined
   let message = groups?.message ?? ''
@@ -213,7 +212,7 @@ export function trend() {
   }
 
   const figure = time ? (sum.combined > sum.recorded+1 ? '≈' : '')+marked('period.combined',sum.combined,dur(sum.combined)) : marked('period.dollars',sum.dollars,costAmount(sum))
-  const metric = spread('<div class="figure">'+figure+'</div>'+small(time ? 'Combined runtime' : 'Usage at API list prices · '+marked('period.prompts',sum.prompts,sum.prompts.toLocaleString('en-US'))+' prompt'+(sum.prompts === 1 ? '' : 's')),units)
+  const metric = spread('<div class="figure">'+figure+'</div>'+small(time ? 'Combined runtime' : priceLabel(sum)+' · '+marked('period.prompts',sum.prompts,sum.prompts.toLocaleString('en-US'))+' prompt'+(sum.prompts === 1 ? '' : 's')),units)
   const size = { '10min': '10 minutes', hour: 'hour', day: 'day', month: 'month' }[step]
   const amount = step === '10min' ? selected.length*10+' minutes' : count(selected.length,size)
   const headline = compared
@@ -222,16 +221,17 @@ export function trend() {
   const desc = compared ? fmt(compared.a)+' vs '+fmt(compared.b) : selected.length ? tick(all[selected[0]])+' – '+tick(step === 'day' || step === 'month' ? all[selected.at(-1)] : all[selected.at(-1)+1])+'　·　'+fmt(part) : ''
   const legend = '<div class="legend"><i class="dot"></i>'+(week ? 'This week' : 'Highlighted period')+'<i class="dot grey"></i>'+(week ? 'Previous week' : 'Other')+'</div>'
   const highlighted = week ? `<a class="btn" href="${link({ view: 'compare', unit: 'weeks' })}">Compare more weeks　→</a>` : selected.length ? `<a class="btn" href="${link({ view: 'biggest', period: bounds(selected[0])[0]+'-'+bounds(selected.at(-1))[1], unit: undefined })}">View highlighted prompts　→</a>` : ''
-  const chart = panel(metric+rule+spread('<h2>'+headline+'</h2>'+small(desc),legend)+
+  const warning = !time && sum.unpriced ? '<p>'+small(excludedCalls(inside,sum.unpriced))+'</p>' : ''
+  const chart = panel(metric+warning+rule+spread('<h2>'+headline+'</h2>'+small(desc),legend)+
     plot(values,all.slice(0,-1).map(t => step === 'day' && week ? new Date(t).toLocaleString('en-GB',{ weekday: 'short', day: 'numeric' })+(new Date(t).getDay()%6 ? '' : ' *') : tick(t)),fmt,time,week ? values.map((_,i) => i) : selected,previous,hrefs)+
     spread(small(esc(when(p.from)+' – '+when(p.to))+(week ? '<br>* Excluded from the comparison' : '')),highlighted))
 
   const typed = inside.filter(i => i.kind === 'prompt')
   const ranked = rank(time ? typed.filter(i => i.runs.length) : typed,time ? 'combined' : 'dollars').slice(0,4)
   const most = ranked.length ? total([ranked[0]])[time ? 'combined' : 'dollars'] : 0
-  const promptItem = item => { const v = total([item])[time ? 'combined' : 'dollars']; return row(['<div class="clip">'+esc(item.prompt.slice(0,300))+'</div>',meter(v/most),right(time ? runtime(item) : fmt(v))],'item','a',` data-open="prompt" href="${open(item)}"`) }
+  const promptItem = item => { const t = total([item]), v = t[time ? 'combined' : 'dollars']; return row(['<div class="clip">'+esc(item.prompt.slice(0,300))+'</div>',meter(v/most),right(time ? runtime(item) : costAmount(t))],'item','a',` data-open="prompt" href="${open(item)}"`) }
   const list = panel('<h3>'+(time ? 'Longest runs · Full selection' : 'Costliest prompts · Full selection')+'</h3>'+(ranked.length ? ranked.map(promptItem).join('') : small('No typed prompts in this period.')))
   const kinds = ['Cache reads','Cache writes','New input','Output'].map((label,i) => [label,sum.parts[i]]).sort((a,b) => b[1]-a[1])
-  const bottom = time ? list : '<div class="duo">'+list+panel('<h3>Token costs · Full selection</h3>'+kinds.map(([k,v]) => row([k,meter(v/(sum.dollars || 1)),right(money(v))],'item')).join(''))+'</div>'
+  const bottom = time ? list : '<div class="duo">'+list+panel('<h3>Token costs · Full selection</h3>'+kinds.map(([k,v]) => row([k,meter(v/(sum.dollars || 1)),right(sum.calls && sum.calls === sum.unpriced ? '—' : money(v))],'item')).join(''))+'</div>'
   return chart+bottom+'<div class="foot">'+small(time ? TIME_NOTE : COST_NOTE)+'</div>'
 }

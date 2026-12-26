@@ -1,6 +1,6 @@
 // Repeated: the same exact prompt, command or file path in at least two typed runs that started in the period.
 import { cut, rank, total } from './totals.mjs'
-import { arrow, byKey, clock, closed, count, date, esc, items, link, marked, meter, panel, period, rule, small, spread, stat, state } from './lens.mjs'
+import { arrow, byKey, clock, closed, count, date, esc, items, link, marked, meter, panel, period, priceLabel, rule, small, spread, stat, state } from './lens.mjs'
 
 const usd = v => v === undefined ? 'no price' : v > 0 && v < .005 ? '&lt;1¢' : '$'+v.toLocaleString('en-US',{ minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const num = n => n.toLocaleString('en-US')
@@ -62,11 +62,12 @@ function ranking() {
   const value = g => timeTab ? g.total.recorded : g.total.dollars
   const sorted = [...all].sort((a,b) => byRuns && b.runs.length-a.runs.length || value(b)-value(a) || b.runs.length-a.runs.length), most = Math.max(...all.map(value)) || 1
   const nRuns = marked('repeated.runs',n,num(n)), prompts = marked('repeated.prompts',all.length,num(all.length))
-  const figure = timeTab ? marked('repeated.recorded',sum.recorded,time(sum.recorded)) : byRuns ? nRuns : marked('repeated.dollars',sum.dollars,usd(sum.dollars))
-  const hero = spread('<div class="figure">'+figure+'</div>'+small(timeTab ? 'Recorded runtime' : byRuns ? 'Runs with repeated text' : 'Usage at API list prices'),
+  const figure = timeTab ? marked('repeated.recorded',sum.recorded,time(sum.recorded)) : byRuns ? nRuns : marked('repeated.dollars',sum.dollars,usd(cost(sum)))
+  const hero = spread('<div class="figure">'+figure+'</div>'+small(timeTab ? 'Recorded runtime' : byRuns ? 'Runs with repeated text' : priceLabel(sum)),
     '<div class="summary">'+stat(prompts,'Repeated prompts')+(timeTab ? stat(num(timed)+' / '+nRuns,'Runs with recorded time') : byRuns ? stat(num(more.length),'On multiple days') : stat(nRuns,'Runs'))+'</div>')
   const note = timeTab ? 'Only recorded durations count. Overlapping runs add up.' :
-    count(more.length,'prompt')+' appeared on multiple days and accounted for <b>'+usd(total(more.flatMap(g => g.runs)).dollars)+'</b> of '+usd(sum.dollars)+'.'
+    (sum.unpriced ? 'Excluded '+count(sum.unpriced,'call')+' without a list price. ' : '')+
+    count(more.length,'prompt')+' appeared on multiple days and accounted for <b>'+usd(cost(total(more.flatMap(g => g.runs))))+'</b> of '+usd(cost(sum))+'.'
   const range = g => { const v = g.runs.map(i => cost(total([i]))).filter(x => x !== undefined), a = usd(Math.min(...v)), b = usd(Math.max(...v)); return v.length ? a === b ? a : a+' – '+b : 'no price' }
   const sort = (name,to,on) => `<a href="${link({ sort: to, more: undefined })}">${name}${on ? ' ↓' : ''}</a>`
   const rows = some(sorted).map(g => row(['<b>'+clip(g.text)+'</b>',byRuns ? '<b>'+num(g.runs.length)+'</b>' : num(g.runs.length),g.days,timeTab ? num(g.timed)+' / '+num(g.runs.length) : range(g),
