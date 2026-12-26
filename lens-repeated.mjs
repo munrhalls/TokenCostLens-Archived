@@ -88,8 +88,9 @@ function tools(cmd) {
 
 // The page under the tabs.
 export function repeated() {
-  const at = ['prompts','commands','files'].indexOf(state.get('list') ?? 'prompts'), several = state.get('days') === '2'
-  const names = ['Prompts','Commands','Files'].map((name,i) => `<a class="${i === at ? 'on' : ''}" href="${link({ ...closed, list: name.toLowerCase(), sort: undefined, more: undefined })}">${name}</a>`).join('')
+  const tabs = items.some(i => i.provider === 'Claude Code') ? ['Prompts','Commands','Files'] : ['Prompts']
+  const at = Math.max(0,tabs.findIndex(name => name.toLowerCase() === state.get('list'))), several = state.get('days') === '2'
+  const names = tabs.map((name,i) => `<a class="${i === at ? 'on' : ''}" href="${link({ ...closed, list: name.toLowerCase(), sort: undefined, more: undefined })}">${name}</a>`).join('')
   return '<div class="rep">'+spread('<div class="switch">'+names+'</div>',at > 0 ? small('Claude Code　·　'+(at === 1 ? 'Bash requests' : 'Read requests')) : `<a class="btn" href="${link({ days: several ? undefined : 2, more: undefined })}">${several ? 'On multiple days' : 'Any number of days'}　⌄</a>`,'subnav')+
     (at === 1 ? tools(true) : at === 2 ? tools(false) : ranking())+'</div>'
 }

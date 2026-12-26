@@ -1,6 +1,8 @@
 // The server side of the screens: every prompt in one compact answer, and one recorded log line on request.
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+import { scriptWord } from './claude-quota.mjs'
 import { readLimits } from './limits.mjs'
 import { readPrompts } from './prompts.mjs'
 
@@ -29,12 +31,13 @@ function pack(items) {
 // The whole text of a long command is in its log line.
 const short = text => { const all = String(text ?? '').trim(), line = all.split('\n')[0].slice(0,200); return line === all ? line : line+' …' }
 
+const quotaCommand = 'node '+scriptWord(fileURLToPath(new URL('./claude-quota.mjs',import.meta.url)))
 let last, pending
 export function usage(fresh) {
   if (last && !fresh && Date.now()-last.data.now < 60000) return last
   return pending ??= Promise.all([readPrompts(),readLimits()]).then(([items,limits]) => {
     const { files, data } = pack(items)
-    return last = { files, data: { now: Date.now(), limits, ...data } }
+    return last = { files, data: { now: Date.now(), limits, quotaCommand, ...data } }
   }).finally(() => { pending = undefined })
 }
 

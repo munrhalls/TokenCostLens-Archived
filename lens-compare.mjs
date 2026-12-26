@@ -7,7 +7,8 @@ const KIND = ['Cache reads','Cache writes','New input','Output']
 const TIMED = .9
 
 const setting = () => {
-  const unit = UNITS[state.get('unit')] ? state.get('unit') : 'days', time = state.get('tab') === 'time'
+  const p = period(), time = state.get('tab') === 'time'
+  const unit = UNITS[state.get('unit')] ? state.get('unit') : p.to-p.from <= 864e5 ? 'hours' : 'days'
   const [step,word,label] = UNITS[unit]
   return { unit, step, word, label, time, fmt: time ? long : money, field: time ? 'recorded' : 'dollars' }
 }
@@ -207,7 +208,7 @@ export function comparePair() {
   const excluded = s.time ? 'Missing durations are excluded: '+(x.sum.prompts-x.timed)+' and '+(y.sum.prompts-y.timed)+' runs.' : 'Work not part of a conversation is excluded: '+money(outside(x).dollars)+' and '+money(outside(y).dollars)+'.'
   const runs = state.has('runs')
   const column = p => '<div class="panel"><h3>'+name(p,s.unit)+'</h3>'+[...p.inside].map(i => [i,total([i])]).sort((u,v) => v[1][s.field]-u[1][s.field]).slice(0,20)
-    .map(([i,t]) => `<a class="item" data-open="prompt" href="${link({ trace: i.key, pane: s.time ? 'time' : 'overview' })}"><div class="clip">${esc(i.prompt.slice(0,300))}</div><div></div><div class="right">${s.time && !i.runs.length ? '—' : s.fmt(t[s.field])}</div></a>`).join('')+
+    .map(([i,t]) => `<a class="item" data-open="prompt" href="${link({ trace: i.key, slice: p.from+'-'+p.to, pane: s.time ? 'time' : 'overview' })}"><div class="clip">${esc(i.prompt.slice(0,300))}</div><div></div><div class="right">${s.time && !i.runs.length ? '—' : s.fmt(t[s.field])}</div></a>`).join('')+
     (p.inside.length > 20 ? small('20 highest of '+p.inside.length.toLocaleString('en-US')) : '')+'</div>'
   return modal(`<a href="${close}">${small('←　Biggest differences')}</a>`+'<h1>'+name(x,s.unit)+' vs '+name(y,s.unit)+'</h1>','Typed prompts　·　'+(s.time ? 'Recorded runtime' : 'API list prices'),
     '<div data-shows="pair"><div class="amount">'+signed(diff,s.fmt)+'</div>'+table('breakdown',facts)+parts+
