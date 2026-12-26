@@ -2,7 +2,7 @@
 import { moneyParts, share } from './costs.mjs'
 import { cut, split, total } from './totals.mjs'
 import { repeatedRun } from './lens-repeated.mjs'
-import { byKey, clock, closed, costAmount, count, date, dur, esc, items, link, marked, meter, modal, money, period, ribbon, right, rule, small, spread, stat, state, when } from './lens.mjs'
+import { byKey, clock, closed, costAmount, count, date, dur, esc, items, link, marked, meter, modal, money, period, ribbon, right, rule, small, spread, stat, state, tokenCosts, when } from './lens.mjs'
 
 const KIND = ['Cache reads','Cache writes','New input','Output']
 const price = c => c.parts ? money(c.dollars) : 'no price'
@@ -26,13 +26,6 @@ function graph(calls,peak,current) {
       return `<a href="${link({ pane: 'calls', call: i+1 })}"><rect x="${x}" y="30" width="${w}" height="150" fill="transparent"/><rect x="${x}" y="${180-h}" width="${w*.75}" height="${h}" fill="${i === current ? '#9b2518' : '#d86657'}"/></a>`+
         (i%every ? '' : `<text x="${x+w*.4}" y="205" text-anchor="middle">${i+1}</text>`) }).join('')+
     `<text class="peak" x="${Math.max(130,Math.min(1020,63+peak*w))}" y="20" text-anchor="middle">#${peak+1} · ${html(price(calls[peak]))}</text></svg>`
-}
-
-function tokenCosts(sum) {
-  if (!sum.dollars) return ''
-  const [reads,writes,input,output] = sum.parts
-  const cell = (label,value) => '<div>'+small(label)+'<b>'+money(value)+' · '+share(value,sum.dollars)+'</b></div>'
-  return '<div class="tokenCosts">'+cell('Cache reads '+money(reads)+' + writes '+money(writes),reads+writes)+cell('New input',input)+cell('Output',output)+'</div>'
 }
 
 // The list can include just part of a prompt. The trace always shows every call.

@@ -1,7 +1,7 @@
 // Biggest costs, Longest runs and Trend.
 import { share } from './costs.mjs'
 import { buckets, cut, edges, rank, total } from './totals.mjs'
-import { arrow, clock, costAmount, count, date, dur, esc, items, link, marked, meter, midnight, money, monday, now, panel, period, ribbon, right, rule, small, spread, stat, state, when } from './lens.mjs'
+import { arrow, clock, costAmount, count, date, dur, esc, items, link, marked, meter, midnight, money, monday, now, panel, period, ribbon, right, rule, small, spread, stat, state, tokenCosts, when } from './lens.mjs'
 
 const COST_NOTE = 'Usage at API list prices · Your subscription bill and limits are separate.'
 const TIME_NOTE = 'Runtime adds up across prompts. Overlapping runs can count more than once.'
@@ -123,7 +123,7 @@ export function biggest() {
   const missing = typed.filter(i => !i.runs.length).length
   const note = time ? TIME_NOTE+(approx ? ' ≈ includes estimates.' : '')
     : excludedCalls(inside,sum.unpriced,only)+'Your subscription bill and usage limits are separate.　<a href="/how-it-works">How costs are calculated ↗</a>'
-  const top = panel(hero+message+'<div class="foot">'+small(note)+'</div>',time ? '' : 'costSummary')
+  const top = panel(hero+(time ? '' : tokenCosts(sum))+message+'<div class="foot">'+small(note)+'</div>',time ? '' : 'costSummary')
   const most = values[0] || 1, everything = state.has('all')
   const head = row(['#','Prompt',time ? 'Run window' : 'Cost by AI call',right(time ? 'List price' : 'Runtime'),right(time ? 'Runtime ↓' : 'Cost ↓'),''],'row head')
   const list = (everything ? ranked : shown).map((item,i) => promptRow(item,i+1,time,all,most)).join('')

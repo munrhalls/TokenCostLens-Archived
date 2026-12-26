@@ -1,5 +1,5 @@
 // The address holds the state. This draws the frame, the period and the calendar.
-import { money as dollars } from './costs.mjs'
+import { money as dollars, share } from './costs.mjs'
 import { cut, total } from './totals.mjs'
 import { biggest, trend } from './lens-main.mjs'
 import { trace } from './lens-trace.mjs'
@@ -28,6 +28,13 @@ export const dur = ms => {
   const min = Math.round(ms/6e4)
   return min < 60 ? min+' min' : Math.floor(min/60).toLocaleString('en-US')+' h '+min%60+' min'
 }
+export function tokenCosts(sum) {
+  if (!sum.dollars) return ''
+  const [reads,writes,input,output] = sum.parts
+  const cell = (label,value) => '<div>'+small(label)+'<b>'+money(value)+' · '+share(value,sum.dollars)+'</b>'+meter(value/sum.dollars)+'</div>'
+  return '<div class="tokenCosts">'+cell('Cache reads '+money(reads)+' + writes '+money(writes),reads+writes)+cell('New input',input)+cell('Output',output)+'</div>'
+}
+
 const at = (t,options) => new Date(t).toLocaleString('en-GB',options)
 export const clock = t => at(t,{ hour: '2-digit', minute: '2-digit' })
 export const date = t => at(t,{ day: 'numeric', month: 'short' })
