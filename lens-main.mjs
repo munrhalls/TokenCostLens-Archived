@@ -73,6 +73,19 @@ function groupList(inside,by,time,all) {
     table: panel(head+list,'table')+(rows.length > 8 ? panel(spread('<h3>'+(everything ? 'All ' : 'Other ')+count(everything ? rows.length : rows.length-8,word)+'</h3>',`<a class="btn" href="${link({ all: everything ? undefined : 1 })}">${everything ? 'Show fewer　⌃' : 'Show all　⌄'}</a>`)) : '') }
 }
 
+function topConversation(inside,all) {
+  let top
+  for (const [key,list] of grouped(inside,'conversation')) {
+    const sum = total(list)
+    if (!top || sum.dollars > top.sum.dollars) top = { key, list, sum }
+  }
+  const { key, list, sum } = top
+  const label = sum.prompts ? 'Costliest conversation' : 'Costliest session'
+  return `<a class="leader" href="${link({ by: 'conversation', in: key, all: undefined })}">
+    <div class="clip">${small(label+' · '+esc(list[0].provider)+' · '+project(list[0]))}<b>${esc(groupName(key,'conversation').slice(0,300))}</b></div>
+    <div class="right"><b class="accent">${money(sum.dollars)} · ${share(sum.dollars,all)}</b>${small(count(sum.prompts,'prompt')+' · '+count(sum.calls,'call'))}</div>${arrow}</a>`
+}
+
 export function biggest() {
   const time = state.get('tab') === 'time', p = period()
   const by = GROUPS[state.get('by')] && !(time && state.get('by') === 'model') ? state.get('by') : undefined, only = by && state.get('in')
@@ -94,10 +107,13 @@ export function biggest() {
   const hero = spread('<div class="figure">'+figure+'</div>'+small(time ? 'Combined runtime' : 'Usage at API list prices'),
     '<div class="summary">'+stat(prompts,sum.prompts === 1 ? 'Prompt' : 'Prompts')+other+'</div>')
   const groups = by && !only ? groupList(inside,by,time,all) : undefined
-  const message = groups ? groups.message : !shown.length || !part ? '' : rule+'<h2>'+count(shown.length,'prompt')+' accounted for <span class="accent">'+percent(part,all)+'</span> of '+(time ? 'combined runtime' : 'usage')+'.</h2>'+
-    ribbon(values,rest)+spread('<b>'+fmt(part)+'</b> · '+count(shown.length,time ? 'longest run' : 'costliest prompt'),fmt(rest)+' · Everything else')
+  let message = groups?.message ?? ''
+  if (!by && !time && all) message = topConversation(inside,all)
+  if (!groups && time && part) message = rule+'<h2>'+count(shown.length,'prompt')+' accounted for <span class="accent">'+percent(part,all)+'</span> of combined runtime.</h2>'+
+    ribbon(values,rest)+spread('<b>'+dur(part)+'</b> · '+count(shown.length,'longest run'),dur(rest)+' · Everything else')
   const missing = typed.filter(i => !i.runs.length).length
-  const top = panel(hero+message+'<div class="foot">'+small(time ? TIME_NOTE+(approx ? ' ≈ includes estimates.' : '') : 'Your subscription bill and usage limits are separate.　<a href="/how-it-works">How costs are calculated ↗</a>')+'</div>')
+  const unpriced = sum.unpriced ? count(sum.unpriced,'call')+' without a price. ' : ''
+  const top = panel(hero+message+'<div class="foot">'+small(time ? TIME_NOTE+(approx ? ' ≈ includes estimates.' : '') : unpriced+'Your subscription bill and usage limits are separate.　<a href="/how-it-works">How costs are calculated ↗</a>')+'</div>',time ? '' : 'costSummary')
   const most = values[0] || 1, everything = state.has('all')
   const head = row(['#','Prompt',time ? 'Run window' : 'Cost by AI call',right(time ? 'List price' : 'Runtime'),right(time ? 'Runtime ↓' : 'Cost ↓'),''],'row head')
   const list = (everything ? ranked : shown).map((item,i) => promptRow(item,i+1,time,all,most)).join('')

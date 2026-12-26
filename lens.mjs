@@ -37,7 +37,7 @@ const dayName = t => { const d = new Date(t); return [d.getFullYear(),d.getMonth
 
 // `items` holds the prompts of the chosen tool. Claude Code and Codex have separate limits.
 export let now, items, state, byKey
-let every, limits = {}
+let every, quotaCommand, limits = {}
 const TOOLS = { claude: 'Claude Code', codex: 'Codex' }
 const LIMITS = { 'limit-5h': ['five','5-hour'], 'limit-week': ['week','weekly'] }
 const used = () => Object.keys(TOOLS).filter(t => every.some(i => i.provider === TOOLS[t]))
@@ -48,7 +48,7 @@ export const link = changes => {
   return esc('?'+next)
 }
 // The address of the same page without what is open on it.
-export const closed = { trace: undefined, pane: undefined, call: undefined, open: undefined, from: undefined, only: undefined, more: undefined }
+export const closed = { trace: undefined, pane: undefined, call: undefined, open: undefined, slice: undefined, from: undefined, only: undefined, more: undefined }
 
 const NAMED = [['24h','Last 24 hours'],['today','Today'],['yesterday','Yesterday'],['7d','Last 7 days'],['30d','Last 30 days'],['week','This week'],['month','This month']]
 export function period(name = state.get('period') ?? '24h',of = tool()) {
@@ -74,13 +74,23 @@ export function period(name = state.get('period') ?? '24h',of = tool()) {
 const VIEWS = ['biggest','trend','compare','repeated']
 // Each tool with its own amount, and the time since each of its limits last reset.
 function toolRow() {
-  const time = state.get('tab') === 'time', name = state.get('period') ?? '24h', both = used().length > 1
+  const time = state.get('tab') === 'time', name = period().name, providers = used(), both = providers.length > 1
   const amount = of => { const t = total(cut(of ? every.filter(i => i.provider === TOOLS[of]) : every,period(name,of))); return time ? dur(t.combined) : money(t.dollars) }
-  const tools = !both ? '' : '<div class="switch">'+[undefined,...used()].map(of =>
-    `<a class="${of === tool() ? 'on' : ''}" href="${link({ tool: of, in: undefined, ...!of && LIMITS[name] && { period: undefined } })}">${of ? TOOLS[of] : 'Both'}${!of && LIMITS[name] ? '' : '<span class="sum">'+amount(of)+'</span>'}</a>`).join('')+'</div>'
-  const resets = used().filter(of => !tool() || of === tool()).flatMap(of => Object.entries(LIMITS).filter(([,[key]]) => limits[TOOLS[of]]?.[key]).map(([period,[,label]]) =>
+  const tools = !both ? '' : '<div class="switch">'+[undefined,...providers].map(of => {
+    const fallback = LIMITS[name] && !limits[TOOLS[of]]?.[LIMITS[name][0]]
+    const label = fallback ? ' · 24h' : LIMITS[name] && of !== tool() ? '' : '<span class="sum">'+amount(of)+'</span>'
+    return `<a class="${of === tool() ? 'on' : ''}" href="${link({ tool: of, in: undefined, ...fallback && { period: undefined, unit: undefined } })}">${of ? TOOLS[of] : 'Both'}${label}</a>`
+  }).join('')+'</div>'
+  const resets = providers.filter(of => !tool() || of === tool()).flatMap(of => Object.entries(LIMITS).filter(([,[key]]) => limits[TOOLS[of]]?.[key]).map(([period,[,label]]) =>
     `<a class="${of === tool() && period === name ? 'on' : ''}" href="${link({ tool: both ? of : undefined, period, unit: undefined, in: undefined })}">${tool() ? label[0].toUpperCase()+label.slice(1) : (of === 'claude' ? 'Claude ' : 'Codex ')+label}</a>`))
-  return tools || resets.length ? '<div class="toolRow">'+(tools || '<div></div>')+(resets.length ? '<div class="flex">'+small('Since last reset')+'<div class="switch">'+resets.join('')+'</div></div>' : '')+'</div>' : ''
+  const claude = limits['Claude Code']
+  const setup = tool() !== 'codex' && providers.includes('claude') && (!claude?.five || !claude?.week) && quotaCommand
+    ? `<details class="setup"><summary>Claude reset setup</summary>
+      <p>Claude Code reports reset times through its status line. If you already have one, keep it and pass a copy of its JSON input to <code>${esc(quotaCommand)}</code>.</p>
+      <p>Without a status line, add this property inside the braces of <code>~/.claude/settings.json</code> (or your configured settings file).</p>
+      <pre>${esc('"statusLine": '+JSON.stringify({ type: 'command', command: quotaCommand },null,2))}</pre>
+      <p>Restart Claude Code, send a prompt and reload here. Each reset appears when Claude reports it.</p></details>` : ''
+  return tools || resets.length || setup ? '<div class="toolRow">'+tools+(resets.length ? '<div class="flex">'+small('Since last reset')+'<div class="switch">'+resets.join('')+'</div></div>' : '')+setup+'</div>' : ''
 }
 
 function shell(body) {
@@ -134,7 +144,8 @@ function draw() {
   const item = byKey.get(state.get('trace'))
   items = item || !tool() ? every : every.filter(i => i.provider === TOOLS[tool()])
   const opened = state.has('open') && { compare: comparePair, repeated: repeatedOpen }[view]
-  main.innerHTML = state.has('pick') ? picker() : item ? trace(item) : opened && opened() ||
+  if (LIMITS[state.get('period')] && period().name === '24h') state.delete('period')
+  main.innerHTML = state.has('pick') ? picker() : !every.length ? shell('<p class="empty">No usage records found. <a href="/about">Check log folders and scan results →</a></p>') : item ? trace(item) : opened && opened() ||
     shell(view === 'trend' ? trend() : view === 'compare' ? compare() : view === 'repeated' ? repeated(period()) : biggest())
   main.dataset.ready = 1
 }
@@ -167,6 +178,7 @@ async function load() {
   const data = await (await fetch('/usage.json')).json()
   now = data.now
   limits = data.limits ?? {}
+  quotaCommand = data.quotaCommand
   items = every = unpack(data)
   byKey = new Map(every.map(i => [i.key,i]))
   draw()

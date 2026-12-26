@@ -1,8 +1,8 @@
 // One prompt: overview, diagram, call list, AI and command time, elapsed time.
 import { moneyParts, share } from './costs.mjs'
-import { split, total } from './totals.mjs'
+import { cut, split, total } from './totals.mjs'
 import { repeatedRun } from './lens-repeated.mjs'
-import { byKey, clock, closed, count, date, dur, esc, items, link, marked, meter, modal, money, ribbon, right, rule, small, spread, stat, state, when } from './lens.mjs'
+import { byKey, clock, closed, count, date, dur, esc, items, link, marked, meter, modal, money, period, ribbon, right, rule, small, spread, stat, state, when } from './lens.mjs'
 
 const KIND = ['Cache reads','Cache writes','New input','Output']
 const price = c => c.parts ? money(c.dollars) : 'no price'
@@ -26,6 +26,25 @@ function graph(calls,peak,current) {
       return `<a href="${link({ pane: 'calls', call: i+1 })}"><rect x="${x}" y="30" width="${w}" height="150" fill="transparent"/><rect x="${x}" y="${180-h}" width="${w*.75}" height="${h}" fill="${i === current ? '#9b2518' : '#d86657'}"/></a>`+
         (i%every ? '' : `<text x="${x+w*.4}" y="205" text-anchor="middle">${i+1}</text>`) }).join('')+
     `<text class="peak" x="${Math.max(130,Math.min(1020,63+peak*w))}" y="20" text-anchor="middle">#${peak+1} · ${html(price(calls[peak]))}</text></svg>`
+}
+
+function tokenCosts(sum) {
+  if (!sum.dollars) return ''
+  const [reads,writes,input,output] = sum.parts
+  const cell = (label,value) => '<div>'+small(label)+'<b>'+money(value)+' · '+share(value,sum.dollars)+'</b></div>'
+  return '<div class="tokenCosts">'+cell('Cache reads '+money(reads)+' + writes '+money(writes),reads+writes)+cell('New input',input)+cell('Output',output)+'</div>'
+}
+
+// The list can include just part of a prompt. The trace always shows every call.
+function selectedCost(item,sum) {
+  const p = period(state.get('slice') ?? undefined), model = state.get('by') === 'model' && state.get('in')
+  const selection = cut([item],p)
+  if (model && selection.length) selection[0].calls = selection[0].calls.filter(c => (c.model ?? 'Unknown') === model)
+  const selected = total(selection)
+  if (selected.calls === sum.calls) return ''
+  const scope = p.label+(model ? ' · '+model : '')
+  const amount = t => money(t.calls && t.calls === t.unpriced ? undefined : t.dollars)
+  return `<div class="scope">${esc(scope)} · <b>${amount(selected)}</b> · ${count(selected.calls,'call')}<br>Whole prompt · <b>${amount(sum)}</b> · ${count(sum.calls,'call')}</div>`
 }
 
 function overview(item,calls,peak,sum) {
@@ -130,12 +149,13 @@ export function trace(found) {
   const pane = PANES.some(p => p[0] === state.get('pane')) ? state.get('pane') : 'overview'
   const text = item.kind === 'prompt' ? item.prompt : 'Work outside a conversation'+(item.prompt ? '\nFirst text: '+item.prompt : '')
   const runtime = item.runs.length ? (pane === 'time' || pane === 'elapsed' ? recordedMark(sum) : dur(sum.recorded))+' recorded runtime'+(sum.combined > sum.recorded+1 ? ', ≈'+dur(sum.combined)+' in all' : '') : sum.combined ? '≈'+dur(sum.combined)+' estimated runtime' : 'Runtime —'
+  const scope = selectedCost(item,sum)
   const sub = [esc(item.project ?? 'Unknown project'),esc(item.provider),when(item.start),runtime,
     marked('prompt.calls',sum.calls,sum.calls.toLocaleString('en-US'))+' AI call'+(sum.calls === 1 ? '' : 's'),
     marked('prompt.dollars',sum.dollars,money(sum.dollars))+' at API list prices'+(sum.unpriced ? ' · '+count(sum.unpriced,'call')+' without a price' : '')].join(' <span class="sep">/</span> ')
   const tabs = '<div class="switch" style="display:inline-flex;margin-bottom:22px">'+PANES.map(([key,label]) => `<a class="${key === pane ? 'on' : ''}" href="${link({ pane: key, open: undefined })}">${label}</a>`).join('')+'</div>'
   // A run opened from Repeated keeps the way back.
-  if (state.has('from') && pane === 'overview') return repeatedRun(item,tabs)
-  const body = pane === 'time' ? runTime(item,calls,sum) : pane === 'elapsed' ? elapsed(item,calls,sum) : pane === 'calls' ? callList(item,calls,peak) : pane === 'diagram' ? diagram(item,calls,peak,sum) : overview(item,calls,peak,sum)
-  return modal(`<div class="full${text.length > 90 ? ' long' : ''}">${esc(text)}</div>`,sub,chain(item)+tabs+'<div data-shows="prompt">'+body+'</div>'+`<div class="foot"><a class="whole" href="/conversation?${esc(new URLSearchParams({ session: item.session, at: item.start }))}">${small('Open the whole conversation　→')}</a></div>`,link({ ...closed }))
+  if (state.has('from') && pane === 'overview') return repeatedRun(item,scope+tabs)
+  const body = pane === 'time' ? runTime(item,calls,sum) : pane === 'elapsed' ? elapsed(item,calls,sum) : pane === 'calls' ? callList(item,calls,peak) : pane === 'diagram' ? diagram(item,calls,peak,sum) : tokenCosts(sum)+overview(item,calls,peak,sum)
+  return modal(`<div class="full${text.length > 90 ? ' long' : ''}">${esc(text)}</div>`,sub,scope+chain(item)+tabs+'<div data-shows="prompt">'+body+'</div>'+`<div class="foot"><a class="whole" href="/conversation?${esc(new URLSearchParams({ session: item.session, at: item.start }))}">${small('Open the whole conversation　→')}</a></div>`,link({ ...closed }))
 }
