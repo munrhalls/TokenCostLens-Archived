@@ -89,7 +89,9 @@ function toolRow() {
   const amount = of => { const t = total(cut(of ? every.filter(i => i.provider === TOOLS[of]) : every,period(name,of))); return time ? dur(t.combined) : costAmount(t)+(t.unpriced && t.calls > t.unpriced ? ' · partial' : '') }
   const tools = !both ? (providers.length ? '<b>'+TOOLS[providers[0]]+'</b>' : '') : '<div class="switch">'+[undefined,...providers].map(of => {
     const fallback = LIMITS[name] && !limits[TOOLS[of]]?.[LIMITS[name][0]]
-    const label = fallback ? ' · 24h' : '<span class="sum">'+amount(of)+'</span>'
+    // Tool totals cover all work and would conflict with the filtered figure.
+    const filtered = state.has('conversation') || state.has('in')
+    const label = fallback ? ' · 24h' : filtered ? '' : '<span class="sum">'+amount(of)+'</span>'
     return `<a class="${of === tool() ? 'on' : ''}" href="${link({ tool: of, in: undefined, ...of !== tool() && { conversation: undefined }, ...fallback && { period: '24h', unit: undefined } })}">${of ? TOOLS[of] : 'Both'}${label}</a>`
   }).join('')+'</div>'
   const resets = providers.filter(of => !tool() || of === tool()).flatMap(of => Object.entries(LIMITS).filter(([,[key]]) => limits[TOOLS[of]]?.[key]).map(([period,[,label]]) =>
