@@ -9,6 +9,18 @@
 <main>
 <section class="first"><h1>What did your Claude Code and Codex work cost?</h1>
 <p class="lead">See the costliest conversation, click it, and see exactly what made it cost that. In dollars at list price, from the logs on your computer.</p>
+<details class="example">
+<summary><span>Try an example · Claude Code</span><strong>Move the weather map to the new tile service</strong><b>$5.62</b></summary>
+<p>Four prompts at list price. Open the costliest one to see where the money went.</p>
+<ol>
+<li>Move the map to the new service <b>$1.12</b></li>
+<li><details><summary>Fix the tiles that load twice when you zoom <b>$2.03</b></summary>
+<p>31 AI calls · $1.72 went to the cache, about 85% of this prompt.</p>
+<ul><li>Cache reads <b>$0.93</b></li><li>Cache writes <b>$0.79</b></li><li>New input <b>&lt;1¢</b></li><li>Output <b>$0.31</b></li></ul></details></li>
+<li>Test the map on mobile <b>$1.63</b></li>
+<li>Remove the old service <b>$0.84</b></li>
+</ol></details>
+<h2 class="start">See my own costs</h2>
 <div class="command"><span>macOS, Linux</span><code id="unix">curl -fsSL https://tokencostlens.com/run.sh | sh</code><button type="button" aria-label="Copy the command for macOS and Linux" hidden>Copy</button></div>
 <div class="command"><span>Windows</span><code id="windows">irm https://tokencostlens.com/run.ps1 | iex</code><button type="button" aria-label="Copy the command for Windows" hidden>Copy</button></div>
 <p class="under small">It runs on a computer, not on a phone.</p>

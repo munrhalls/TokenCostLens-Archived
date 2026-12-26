@@ -49,3 +49,17 @@ footer a { color:inherit }
   .appbar .brand span { display:none }
 }
 @media (max-width:380px) { .appbar img { width:44px;height:44px } .appbar .brand b { font-size:18px } }
+.example { max-width:880px;margin:auto;background:white;border:1px solid;border-radius:14px }
+.example summary { cursor:pointer;padding:14px 22px }
+.example summary:hover { background:#eee;border-radius:14px }
+.example span { font-size:16px;color:#555 }
+.example strong { display:block;font-weight:500;padding-right:70px }
+.example b { float:right;font-variant-numeric:tabular-nums }
+.example>summary b { margin-top:-1.5em }
+.example p { margin:0 22px 10px;color:#555;font-size:16px }
+.example ol { margin:0 22px 16px;padding-left:22px }
+.example li { padding:6px 0;border-top:1px solid #ddd }
+.example li summary { padding:6px 0;text-decoration:underline;text-underline-offset:3px }
+.example li p { margin:6px 0 }
+.example ul { list-style:none;padding-left:16px }
+.start { margin:32px auto 16px;text-align:center }
