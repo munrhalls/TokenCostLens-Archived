@@ -13,6 +13,13 @@ const row = (cells,cls = '',open = '') => `<${open ? 'a' : 'div'} class="rr ${cl
 const table = (type,head,rows) => panel(row([...head,''],'th')+rows,'list '+type)
 const opens = (what,changes) => ` data-open="${what}" href="${link(changes)}"`
 const clip = text => '<div class="clip" title="'+esc(text.slice(0,600))+'">'+esc(text.trim().split('\n')[0].slice(0,300))+'</div>'
+function promptLabel(text) {
+  const title = '<b>'+clip(text)+'</b>'
+  const [first,rest] = text.trim().split(/\n\s*/,2)
+  if (!rest && first.length <= 40) return title
+  const preview = rest || '…'+first.slice(-42)
+  return title+'<small class="clip">'+count([...text].length,'character')+' · '+esc(preview.slice(0,120))+'</small>'
+}
 const daysOf = runs => new Set(runs.map(i => new Date(i.start).toDateString())).size
 const cost = t => t.calls && t.calls === t.unpriced ? undefined : t.dollars
 const partial = t => t.unpriced && t.unpriced < t.calls ? small('Partial') : ''
@@ -72,7 +79,7 @@ function ranking() {
     count(more.length,'prompt')+' appeared on multiple days and accounted for <b>'+usd(cost(total(more.flatMap(g => g.runs))))+'</b> of '+usd(cost(sum))+'.'
   const range = g => { const v = g.runs.map(i => cost(total([i]))).filter(x => x !== undefined), a = usd(Math.min(...v)), b = usd(Math.max(...v)); return v.length ? a === b ? a : a+' – '+b : 'no price' }
   const sort = (name,to,on) => `<a href="${link({ sort: to, more: undefined })}">${name}${on ? ' ↓' : ''}</a>`
-  const rows = some(sorted).map(g => row(['<b>'+clip(g.text)+'</b>',byRuns ? '<b>'+num(g.runs.length)+'</b>' : num(g.runs.length),g.days,timeTab ? num(g.timed)+' / '+num(g.runs.length) : range(g),
+  const rows = some(sorted).map(g => row([promptLabel(g.text),byRuns ? '<b>'+num(g.runs.length)+'</b>' : num(g.runs.length),g.days,timeTab ? num(g.timed)+' / '+num(g.runs.length) : range(g),
     '<div class="measured">'+meter(value(g)/most)+'<strong>'+(timeTab ? time(g.timed ? value(g) : undefined) : usd(cost(g.total))+partial(g.total))+'</strong></div>',arrow],'',opens('prompt',{ open: 'p:'+g.runs[0].key, more: undefined }))).join('')
   return panel(hero+spread(note,how(HOW.prompts),'fine'))+spread('<h2>Repeated prompts</h2>',small('Exact text　·　At least two runs'),'sectionTitle')+
     table('ranks',['Prompt',sort('Runs','runs',byRuns),'Days',timeTab ? 'Timed runs' : 'Cost per run',sort(timeTab ? 'Recorded time' : 'Total cost',undefined,!byRuns)],rows)+end(sorted,'prompts')+
