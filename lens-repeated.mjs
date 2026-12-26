@@ -28,7 +28,7 @@ const end = (all,what) => { const n = some(all).length; return spread(small((n ?
 // Every typed run that started in the period, with only its use inside the period.
 let runs, runsFor
 function started() {
-  const p = period(), name = JSON.stringify([p.from,p.to,state.get('tool'),state.get('conversation')])
+  const p = period(), name = JSON.stringify([p.from,p.to,state.get('tool'),state.get('project'),state.get('conversation')])
   if (runsFor !== name) { runsFor = name; runs = cut(items.filter(i => i.kind === 'prompt' && i.start >= p.from && i.start < p.to),p); lists = {} }
   return runs
 }

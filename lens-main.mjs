@@ -55,10 +55,11 @@ function groupName(key,by) {
   const first = items.filter(i => i.session === key).sort((a,b) => (a.kind !== 'prompt')-(b.kind !== 'prompt') || a.start-b.start)[0]
   return first ? name(first) : key
 }
-export function conversationChip() {
-  const key = state.get('conversation')
-  if (!key) return ''
-  return `<div class="chip"><b class="clip">Conversation: ${esc(groupName(key,'conversation').slice(0,300))}</b><a href="${link({ conversation: undefined, all: undefined })}">All conversations　×</a></div>`
+export function filterChips() {
+  return ['project','conversation'].filter(by => state.has(by)).map(by => {
+    const name = groupName(state.get(by),by).slice(0,300)
+    return `<div class="chip"><b class="clip">${GROUPS[by].slice(0,-1)}: ${esc(name)}</b><a href="${link({ [by]: undefined, all: undefined })}">All ${GROUPS[by].toLowerCase()}　×</a></div>`
+  }).join('')
 }
 const byRow = (by,time) => '<div class="switch">'+[[undefined,'Prompts'],...Object.entries(GROUPS)].filter(([key]) => !(time && key === 'model'))
   .map(([key,label]) => `<a class="${key === by ? 'on' : ''}" href="${link({ by: key, in: undefined, all: undefined })}">${label}</a>`).join('')+'</div>'
@@ -74,7 +75,7 @@ function groupList(inside,by,time,all) {
     const value = time ? (sum.combined > sum.recorded+1 ? '≈' : '')+dur(sum.combined) : costAmount(sum)
     const portion = !all || (!time && sum.calls === sum.unpriced) ? '' : small(share(sum[field],all))
     return row([i+1,'<h3 class="clip">'+esc(groupName(key,by).slice(0,300))+'</h3><small class="clip">'+sub+'</small>',meter(sum[field]/most)+small(count(sum.calls,'call')),
-      right(sum.prompts.toLocaleString('en-US')),right('<span class="value">'+value+'</span>'+portion+(time ? '' : partial(sum))),arrow],'row','a',` data-open="group" href="${link(by === 'conversation' ? { conversation: key, by: undefined, all: undefined } : { in: key, all: undefined })}"`)
+      right(sum.prompts.toLocaleString('en-US')),right('<span class="value">'+value+'</span>'+portion+(time ? '' : partial(sum))),arrow],'row','a',` data-open="group" href="${link(by === 'model' ? { in: key, all: undefined } : { [by]: key, by: undefined, all: undefined })}"`)
   }).join('')
   return { message: !part ? '' : rule+'<h2>'+count(top.length,word)+' accounted for <span class="accent">'+percent(part,all)+'</span> of '+(time ? 'combined runtime' : 'usage')+'.</h2>'+ribbon(top.map(g => g.sum[field]),Math.max(0,all-part)),
     table: panel(head+list,'table')+(rows.length > 8 ? panel(spread('<h3>'+(everything ? 'All ' : 'Other ')+count(everything ? rows.length : rows.length-8,word)+'</h3>',`<a class="btn" href="${link({ all: everything ? undefined : 1 })}">${everything ? 'Show fewer　⌃' : 'Show all　⌄'}</a>`)) : '') }
