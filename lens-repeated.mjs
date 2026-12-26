@@ -15,6 +15,8 @@ const opens = (what,changes) => ` data-open="${what}" href="${link(changes)}"`
 const clip = text => '<div class="clip" title="'+esc(text.slice(0,600))+'">'+esc(text.trim().split('\n')[0].slice(0,300))+'</div>'
 const daysOf = runs => new Set(runs.map(i => new Date(i.start).toDateString())).size
 const cost = t => t.calls && t.calls === t.unpriced ? undefined : t.dollars
+const partial = t => t.unpriced && t.unpriced < t.calls ? small('Partial') : ''
+const runPrice = i => { const t = total([i]); return usd(cost(t))+partial(t) }
 const recorded = item => item.runs.length ? total([item]).recorded : undefined
 const HOW = { prompts: 'Runs count as repeats when their typed text is exactly the same and at least two of them started in the chosen period.',
   tools: 'A request counts when its full text is exactly the same, in at least two typed prompt runs of the chosen period. Claude Code requests only.' }
@@ -71,7 +73,7 @@ function ranking() {
   const range = g => { const v = g.runs.map(i => cost(total([i]))).filter(x => x !== undefined), a = usd(Math.min(...v)), b = usd(Math.max(...v)); return v.length ? a === b ? a : a+' – '+b : 'no price' }
   const sort = (name,to,on) => `<a href="${link({ sort: to, more: undefined })}">${name}${on ? ' ↓' : ''}</a>`
   const rows = some(sorted).map(g => row(['<b>'+clip(g.text)+'</b>',byRuns ? '<b>'+num(g.runs.length)+'</b>' : num(g.runs.length),g.days,timeTab ? num(g.timed)+' / '+num(g.runs.length) : range(g),
-    '<div class="measured">'+meter(value(g)/most)+'<strong>'+(timeTab ? time(g.timed ? value(g) : undefined) : usd(cost(g.total)))+'</strong></div>',arrow],'',opens('prompt',{ open: 'p:'+g.runs[0].key, more: undefined }))).join('')
+    '<div class="measured">'+meter(value(g)/most)+'<strong>'+(timeTab ? time(g.timed ? value(g) : undefined) : usd(cost(g.total))+partial(g.total))+'</strong></div>',arrow],'',opens('prompt',{ open: 'p:'+g.runs[0].key, more: undefined }))).join('')
   return panel(hero+spread(note,how(HOW.prompts),'fine'))+spread('<h2>Repeated prompts</h2>',small('Exact text　·　At least two runs'),'sectionTitle')+
     table('ranks',['Prompt',sort('Runs','runs',byRuns),'Days',timeTab ? 'Timed runs' : 'Cost per run',sort(timeTab ? 'Recorded time' : 'Total cost',undefined,!byRuns)],rows)+end(sorted,'prompts')+
     '<footer>'+small(timeTab ? num(all.filter(g => g.timed === g.runs.length).length)+' of '+count(all.length,'prompt')+' have recorded time for every run.' : count(started().length,'run')+' with typed text were checked.　Subscription bills and limits are separate.')+'</footer>'
@@ -110,9 +112,9 @@ function promptDetail(g) {
     return '<div class="inner">'+spread('<h3>'+count(all.length,what)+'</h3>',small('Runs ↓'))+(all.slice(0,3).map(x => `<a class="pair" href="${link({ open: what[0]+':'+x.id, only: g.runs[0].key, more: undefined })}"><span class="clip">${esc(x.text.split('\n')[0])}</span>${meter(x.runs.size/claude.length)}<b>${x.runs.size} / ${claude.length}</b><span>→</span></a>`).join('') || small('None in at least two of these runs.'))+'</div>'
   }
   const ranked = rank(g.runs,state.get('tab') === 'time' ? 'recorded' : 'dollars'), timeTab = state.get('tab') === 'time'
-  const rows = some(ranked).map(i => row([when(i),esc(i.provider),num(i.calls.length),timeTab ? '<b>'+time(recorded(i))+'</b>' : time(recorded(i)),timeTab ? usd(cost(total([i]))) : '<b>'+usd(cost(total([i])))+'</b>',arrow],'',opens('run',run(i)))).join('')
+  const rows = some(ranked).map(i => row([when(i),esc(i.provider),num(i.calls.length),timeTab ? '<b>'+time(recorded(i))+'</b>' : time(recorded(i)),timeTab ? runPrice(i) : '<b>'+runPrice(i)+'</b>',arrow],'',opens('run',run(i)))).join('')
   return pop('prompt','Repeated prompts',link({ open: undefined, more: undefined }),heading(g.text),esc(period().label)+'　 /　 '+count(g.runs.length,'run')+' on '+count(g.days,'day')+'　 /　 '+count(t.calls,'AI call'),
-    '<div class="metrics">'+stat(usd(cost(t)),'At API list prices')+stat(prices.length ? usd(Math.min(...prices))+' – '+usd(Math.max(...prices)) : 'no price','Cost per run')+stat(time(g.timed ? t.recorded : undefined),'Recorded · '+g.timed+' of '+count(g.runs.length,'run'))+'</div>'+
+    '<div class="metrics">'+stat(usd(cost(t)),priceLabel(t))+stat(prices.length ? usd(Math.min(...prices))+' – '+usd(Math.max(...prices)) : 'no price',t.unpriced ? 'Cost per run · priced calls' : 'Cost per run')+stat(time(g.timed ? t.recorded : undefined),'Recorded · '+g.timed+' of '+count(g.runs.length,'run'))+'</div>'+
     spread('<h2>Repeated within these runs</h2>',small(count(claude.length,'Claude Code run')+' checked'+(other ? '　·　'+count(other,'Codex run')+' excluded' : '')))+
     '<div class="duo">'+inside('command','Bash')+inside('file','Read')+'</div>'+
     spread('<h2>All '+count(g.runs.length,'run')+'</h2>',small('Each row opens its trace'),'sectionTitle')+table('runs',['Started','Tool','AI calls',timeTab ? 'Runtime ↓' : 'Runtime',timeTab ? 'Cost' : 'Cost ↓'],rows)+end(ranked,'runs'))
@@ -122,7 +124,7 @@ function toolDetail(cmd,g) {
   const what = cmd ? 'command' : 'file', only = state.get('only') && byKey.get(state.get('only'))?.prompt, prompts = new Map()
   for (const i of g.runs.keys()) prompts.set(i.prompt,[...prompts.get(i.prompt) ?? [],i])
   const groups = [...prompts].filter(([text]) => !only || text === only).sort((a,b) => b[1].length-a[1].length), matching = groups.flatMap(([,list]) => list).sort((a,b) => b.start-a.start)
-  const rows = some(matching).map(i => row([when(i),clip(i.prompt),num(g.runs.get(i)),time(recorded(i)),'<b>'+usd(cost(total([i])))+'</b>',arrow],'',opens('run',run(i)))).join('')
+  const rows = some(matching).map(i => row([when(i),clip(i.prompt),num(g.runs.get(i)),time(recorded(i)),'<b>'+runPrice(i)+'</b>',arrow],'',opens('run',run(i)))).join('')
   return pop(what,'Repeated '+what+'s',link({ open: undefined, only: undefined, more: undefined }),'<div class="full long code">'+esc(g.text)+'</div>',esc(period().label)+'　 /　 Claude Code　 /　 '+(cmd ? 'Bash · Exact command text' : 'Read · Exact absolute path'),
     '<div class="metrics">'+stat(num(g.times),'Requests')+stat(num(g.runs.size),'Prompt runs')+stat(num(g.distinct),'Distinct prompts')+stat(g.days,g.days === 1 ? 'Day' : 'Days')+'</div>'+
     spread('<h2>Prompts containing this '+(cmd ? 'command' : 'file path')+'</h2>',only ? `<a class="btn only" href="${link({ only: undefined, more: undefined })}"><span class="clip">${esc(only.trim().split('\n')[0].slice(0,40))}</span>　×</a>` : small('All prompts'))+
@@ -148,8 +150,8 @@ export function repeatedRun(item,panes) {
   const bars = '<div class="costBars'+(few ? '' : ' many')+'">'+calls.map((c,i) => `<a href="${link({ pane: 'calls', call: i+1 })}"><div style="height:${Math.round(148*(c.dollars ?? 0)/most)}px" class="${i === peak ? 'emphasis' : ''}">${few ? '<b>'+usd(c.dollars)+'</b>' : ''}</div>${few ? small(i+1) : ''}</a>`).join('')+'</div>'+(few ? '' : spread(small('Call 1'),small('Call '+calls.length)))
   const kinds = t.parts.map((v,i) => [['Cache reads','Cache writes','New input','Output'][i],v]).sort((a,b) => b[1]-a[1])
   return pop('run',back ? '<span class="clip">'+esc(item.prompt.trim().split('\n')[0].slice(0,60))+'</span>　 /　 '+count(back.runs.length,'run') : 'Back to the list',link({ trace: undefined, pane: undefined, call: undefined, from: undefined, open: from }),heading(item.prompt),
-    when(item)+'　 /　 '+esc(item.provider)+'　 /　 '+(item.runs.length ? time(t.recorded)+' recorded' : 'No recorded duration')+'　 /　 '+usd(cost(t))+' at API list prices',
-    rule+spread(panes,small(count(calls.length,'AI call')+'　·　In order'))+(calls.length ? spread('<h2>Cost by AI call</h2>',few ? '' : small('Largest · Call '+(peak+1)+' · '+usd(calls[peak].dollars)),'sectionTitle')+bars+
-    spread('<h2>Token costs for this run</h2>','<b>'+usd(cost(t))+'</b>','sectionTitle')+'<div class="tokenRows">'+kinds.map(([name,v]) => '<div class="token">'+name+meter(v/(t.dollars || 1))+'<b>'+usd(v)+'</b></div>').join('')+'</div>'+
+    when(item)+'　 /　 '+esc(item.provider)+'　 /　 '+(item.runs.length ? time(t.recorded)+' recorded' : 'No recorded duration')+'　 /　 '+usd(cost(t))+' · '+priceLabel(t),
+    rule+spread(panes,small(count(calls.length,'AI call')+'　·　In order'))+(calls.length ? spread('<h2>Cost by AI call</h2>',few || cost(t) === undefined ? '' : small('Largest · Call '+(peak+1)+' · '+usd(calls[peak].dollars)),'sectionTitle')+bars+
+    spread('<h2>Token costs for this run</h2>','<b>'+usd(cost(t))+'</b>'+partial(t),'sectionTitle')+'<div class="tokenRows">'+kinds.map(([name,v]) => '<div class="token">'+name+meter(v/(t.dollars || 1))+'<b>'+usd(cost(t) === undefined ? undefined : v)+'</b></div>').join('')+'</div>'+
     spread(small('Amounts are rounded separately.'),`<a class="btn" href="${link({ pane: 'calls', call: peak+1 })}">Inspect call ${peak+1}　→</a>`,'end') : '<p>No AI calls are recorded for this run.</p>'))
 }
