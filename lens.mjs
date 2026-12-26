@@ -152,11 +152,11 @@ export function modal(heading,sub,content,close) {
 }
 
 function picker() {
-  const p = period(), first = state.get('a'), last = midnight(p.to-1)
+  const first = state.get('a'), p = period(first ?? undefined), last = midnight(p.to-1)
   const days = new Map()
   for (const item of items) for (const call of item.calls) if (call.parts) days.set(midnight(call.time),(days.get(midnight(call.time)) ?? 0)+call.dollars)
   const most = Math.max(...days.values(),0)
-  const shown = new Date(first ? period(first).from : last)
+  const shown = new Date(period().to-1)
   const month = back => {
     const start = new Date(shown.getFullYear(),shown.getMonth()-back,1), n = new Date(start.getFullYear(),start.getMonth()+1,0).getDate()
     const cells = Array.from({ length: n },(_,i) => {
@@ -174,10 +174,10 @@ function picker() {
   const choices = NAMED.map(([name,label]) => `<a class="${p.name === name ? 'on' : ''}" href="${link({ period: name, pick: undefined, a: undefined, unit: undefined })}">${label}</a>`).join('')+
     `<a class="${NAMED.some(n => n[0] === p.name) ? '' : 'on'}">Custom range</a>`
   const sum = total(cut(items,p))
-  return modal('<h1>Choose a period</h1>','Darker days indicate more usage at API list prices. Click a first and a last day.',
+  return modal('<h1>Choose a period</h1>','Darker days indicate more usage at API list prices. Select a day or the two ends of a range.',
     '<div class="switch">'+choices+'</div><div class="duo">'+month(1)+month(0)+'</div>'+rule+
-    spread('<h3>'+(first ? date(period(first).from)+'　→　choose the last day' : when(p.from)+'　→　'+when(p.to))+'</h3>'+small('Local time'),
-      `<div class="flex"><h2>${costAmount(sum)}</h2><a class="btn primary" href="${link({ pick: undefined, a: undefined })}">Apply range　→</a></div>`),
+    spread('<h3>'+(first ? date(p.from)+' · select another day for a range' : when(p.from)+'　→　'+when(p.to))+'</h3>'+small('Local time'),
+      `<div class="flex"><h2>${costAmount(sum)}</h2><a class="btn primary" href="${link({ pick: undefined, a: undefined, ...first && { period: first, unit: undefined } })}">${first ? 'Apply day' : 'Apply range'}　→</a></div>`),
     link({ pick: undefined, a: undefined }))
 }
 
