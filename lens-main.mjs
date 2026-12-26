@@ -127,8 +127,10 @@ export function biggest() {
   const approx = sum.combined > sum.recorded+1 ? '≈' : ''
   const prompts = marked('period.prompts',sum.prompts,sum.prompts.toLocaleString('en-US'))
   const figure = time ? approx+marked('period.combined',sum.combined,dur(sum.combined)) : marked('period.dollars',sum.dollars,costAmount(sum))
+  const modelOnly = by === 'model' && only
   const other = time
     ? stat(marked('period.dollars',sum.dollars,costAmount(sum)),sum.unpriced ? priceLabel(sum) : 'At API list prices')
+    : modelOnly ? stat(sum.calls.toLocaleString('en-US'),sum.calls === 1 ? 'AI call' : 'AI calls')
     : stat(approx+marked('period.combined',sum.combined,dur(sum.combined)),'Combined runtime')
   const hero = spread('<div class="figure">'+figure+'</div>'+small(time ? 'Combined runtime' : priceLabel(sum)),
     '<div class="summary">'+stat(prompts,sum.prompts === 1 ? 'Prompt' : 'Prompts')+other+'</div>')
@@ -138,8 +140,9 @@ export function biggest() {
   if (!groups && time && part) message = rule+'<h2>'+count(shown.length,'prompt')+' accounted for <span class="accent">'+percent(part,all)+'</span> of combined runtime.</h2>'+
     ribbon(values,rest)+spread('<b>'+dur(part)+'</b> · '+count(shown.length,'longest run'),dur(rest)+' · Everything else')
   const missing = typed.filter(i => !i.runs.length && !i.estimate.length).length
+  const timing = modelOnly ? 'Runtime is unavailable by model. Open a prompt to see its full runtime. ' : ''
   const note = time ? TIME_NOTE+(approx ? ' ≈ includes estimates.' : '')
-    : excludedCalls(inside,sum.unpriced,only)+'Your subscription bill and usage limits are separate.　<a href="/how-it-works">How costs are calculated ↗</a>'
+    : excludedCalls(inside,sum.unpriced,only)+timing+'Your subscription bill and usage limits are separate.　<a href="/how-it-works">How costs are calculated ↗</a>'
   const top = panel(hero+(time ? '' : tokenCosts(sum))+message+'<div class="foot">'+small(note)+'</div>',time ? '' : 'costSummary')
   const most = values[0] || 1, everything = state.has('all')
   const head = row(['#','Prompt',time ? 'Run window' : 'Cost by AI call',right(time ? 'List price' : 'Runtime'),right(time ? 'Runtime ↓' : 'Cost ↓'),''],'row head')
