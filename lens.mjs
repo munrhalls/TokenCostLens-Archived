@@ -69,6 +69,11 @@ export function period(name = state.get('period') ?? '24h',of = tool()) {
   const known = { '24h': [now-864e5,now], today: [today,now], yesterday: [midnight(now,-1),today], '7d': [midnight(now,-6),now], '30d': [midnight(now,-29),now],
     week: [monday(now),now], month: [+new Date(d.getFullYear(),d.getMonth(),1),now] }[name]
   if (known) return { name, from: known[0], to: known[1], label: NAMED.find(n => n[0] === name)[1] }
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(name)) {
+    const [year,month] = name.split('-').map(Number)
+    const from = +new Date(year,month-1,1)
+    return { name, from, to: Math.min(now,+new Date(year,month,1)), label: at(from,{ month: 'long', year: 'numeric' }) }
+  }
   const days = name.match(/^(\d{4})-(\d\d)-(\d\d)(?:\.\.(\d{4})-(\d\d)-(\d\d))?$/)
   if (days) {
     const [,y,m,day,y2 = y,m2 = m,day2 = day] = days, from = +new Date(y,m-1,day), to = +new Date(y2,m2-1,+day2+1)
@@ -108,12 +113,34 @@ function toolRow() {
   return tools || resets.length || setup ? '<div class="toolRow">'+tools+(resets.length ? '<div class="flex">'+small('Since last reset')+'<div class="switch">'+resets.join('')+'</div></div>' : '')+setup+'</div>' : ''
 }
 
+// Step by calendar units even when today is only a few minutes old.
+function adjacent(p,by) {
+  if (by > 0 && p.to >= now) return
+  const { name } = p
+  if (name === 'month' || /^\d{4}-\d\d$/.test(name)) {
+    const d = new Date(p.from), start = +new Date(d.getFullYear(),d.getMonth()+by,1)
+    return start === period('month').from ? 'month' : dayName(start).slice(0,7)
+  }
+  if (name === '24h' || LIMITS[name] || /^\d+-\d+$/.test(name)) {
+    const offset = by*(p.to-p.from)
+    return (p.from+offset)+'-'+Math.min(now,p.to+offset)
+  }
+  const days = { today: 1, week: 7, '7d': 7, '30d': 30 }[name] ?? Math.max(1,Math.round((midnight(p.to-1,1)-p.from)/864e5))
+  const start = midnight(p.from,by*days), end = midnight(start,days-1)
+  if (days === 1) return start === midnight(now) ? 'today' : start === midnight(now,-1) ? 'yesterday' : dayName(start)
+  if (days === 7 && start === monday(now)) return 'week'
+  return dayName(start)+'..'+dayName(Math.min(now,end))
+}
+
 function shell(body) {
-  const time = state.get('tab') === 'time', view = state.get('view') ?? 'biggest', p = period(), length = p.to-p.from
+  const time = state.get('tab') === 'time', view = state.get('view') ?? 'biggest', p = period()
   const nav = (tab,name) => `<a class="${(tab === 'time') === time ? 'on' : ''}" href="${link({ ...closed, tab, by: undefined, in: undefined })}">${name}</a>`
   const views = [time ? 'Longest runs' : 'Biggest costs','Trend','Compare','Repeated']
     .map((name,i) => `<a class="${VIEWS[i] === view ? 'on' : ''}" href="${link({ ...closed, view: VIEWS[i], unit: undefined, all: undefined, by: undefined, in: undefined })}">${name}</a>`).join('')
-  const step = (by,sign) => p.from+by*length >= now ? `<a class="none">${sign}</a>` : `<a href="${link({ period: Math.round(p.from+by*length)+'-'+Math.round(p.to+by*length), unit: undefined })}">${sign}</a>`
+  const step = (by,sign) => {
+    const next = adjacent(p,by)
+    return next ? `<a href="${link({ period: next, unit: undefined })}">${sign}</a>` : `<a class="none">${sign}</a>`
+  }
   return `<header><img src="/logo.svg" alt=""><strong>TokenCostLens</strong><nav>${nav('costs','Costs')}${nav('time','Time')}</nav><aside><a href="/how-it-works">How it works</a><a href="/research">Research</a><a href="/about">About</a></aside></header>
   <div class="body"><div class="tools"><div class="switch">${views}</div>
     <div class="refresh"><small role="status">Updated ${date(now)}, ${at(now,{ timeStyle: 'medium' })}</small><button type="button" class="btn">Refresh</button></div>
