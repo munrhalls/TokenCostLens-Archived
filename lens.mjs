@@ -84,10 +84,10 @@ const VIEWS = ['biggest','trend','compare','repeated']
 function toolRow() {
   const time = state.get('tab') === 'time', name = period().name, providers = used(), both = providers.length > 1
   const amount = of => { const t = total(cut(of ? every.filter(i => i.provider === TOOLS[of]) : every,period(name,of))); return time ? dur(t.combined) : costAmount(t) }
-  const tools = !both ? '' : '<div class="switch">'+[undefined,...providers].map(of => {
+  const tools = !both ? (providers.length ? '<b>'+TOOLS[providers[0]]+'</b>' : '') : '<div class="switch">'+[undefined,...providers].map(of => {
     const fallback = LIMITS[name] && !limits[TOOLS[of]]?.[LIMITS[name][0]]
-    const label = fallback ? ' · 24h' : LIMITS[name] && of !== tool() ? '' : '<span class="sum">'+amount(of)+'</span>'
-    return `<a class="${of === tool() ? 'on' : ''}" href="${link({ tool: of, in: undefined, ...fallback && { period: undefined, unit: undefined } })}">${of ? TOOLS[of] : 'Both'}${label}</a>`
+    const label = fallback ? ' · 24h' : '<span class="sum">'+amount(of)+'</span>'
+    return `<a class="${of === tool() ? 'on' : ''}" href="${link({ tool: of, in: undefined, ...fallback && { period: '24h', unit: undefined } })}">${of ? TOOLS[of] : 'Both'}${label}</a>`
   }).join('')+'</div>'
   const resets = providers.filter(of => !tool() || of === tool()).flatMap(of => Object.entries(LIMITS).filter(([,[key]]) => limits[TOOLS[of]]?.[key]).map(([period,[,label]]) =>
     `<a class="${of === tool() && period === name ? 'on' : ''}" href="${link({ tool: both ? of : undefined, period, unit: undefined, in: undefined })}">${tool() ? label[0].toUpperCase()+label.slice(1) : (of === 'claude' ? 'Claude ' : 'Codex ')+label}</a>`))
@@ -147,10 +147,32 @@ function picker() {
     link({ pick: undefined, a: undefined }))
 }
 
+// Start with the most recently active tool that has a current reset window.
+function initialWindow() {
+  const providers = used()
+  const latest = new Map()
+  for (const item of every) for (const call of item.calls) {
+    latest.set(item.provider,Math.max(latest.get(item.provider) ?? 0,call.time))
+  }
+  providers.sort((a,b) => (latest.get(TOOLS[b]) ?? 0)-(latest.get(TOOLS[a]) ?? 0))
+  for (const [period,[key]] of Object.entries(LIMITS)) {
+    const of = providers.find(t => limits[TOOLS[t]]?.[key])
+    if (of) return { tool: of, period }
+  }
+  if (providers.length) return { tool: providers[0], period: '24h' }
+}
+
 function draw() {
   document.querySelector('.log')?.remove()
   const previous = state
   state = new URLSearchParams(location.search)
+  if (!state.size) {
+    const initial = initialWindow()
+    if (initial) {
+      state = new URLSearchParams(initial)
+      history.replaceState(null,'','?'+state)
+    }
+  }
   const main = document.querySelector('main'), view = state.get('view') ?? 'biggest'
   document.body.className = state.get('tab') === 'time' ? 'time' : ''
   const item = byKey.get(state.get('trace'))
