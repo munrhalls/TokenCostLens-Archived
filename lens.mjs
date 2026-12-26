@@ -1,4 +1,4 @@
-// The address holds the state. This loads the numbers once, and draws the frame, the period and the calendar.
+// The address holds the state. This draws the frame, the period and the calendar.
 import { money as dollars } from './costs.mjs'
 import { cut, total } from './totals.mjs'
 import { biggest, trend } from './lens-main.mjs'
@@ -100,7 +100,9 @@ function shell(body) {
     .map((name,i) => `<a class="${VIEWS[i] === view ? 'on' : ''}" href="${link({ ...closed, view: VIEWS[i], unit: undefined, all: undefined, by: undefined, in: undefined })}">${name}</a>`).join('')
   const step = (by,sign) => p.from+by*length >= now ? `<a class="none">${sign}</a>` : `<a href="${link({ period: Math.round(p.from+by*length)+'-'+Math.round(p.to+by*length), unit: undefined })}">${sign}</a>`
   return `<header><img src="/logo.svg" alt=""><strong>TokenCostLens</strong><nav>${nav('costs','Costs')}${nav('time','Time')}</nav><aside><a href="/how-it-works">How it works</a><a href="/research">Research</a><a href="/about">About</a></aside></header>
-  <div class="body"><div class="tools"><div class="switch">${views}</div><div class="date">${step(-1,'‹')}<a href="${link({ pick: 1, a: undefined })}">${esc(p.label)}　⌄</a>${step(1,'›')}</div></div>${toolRow()}${body}</div>`
+  <div class="body"><div class="tools"><div class="switch">${views}</div>
+    <div class="refresh"><small role="status">Updated ${date(now)}, ${at(now,{ timeStyle: 'medium' })}</small><button type="button" class="btn">Refresh</button></div>
+    <div class="date">${step(-1,'‹')}<a href="${link({ pick: 1, a: undefined })}">${esc(p.label)}　⌄</a>${step(1,'›')}</div></div>${toolRow()}${body}</div>`
 }
 
 export function modal(heading,sub,content,close) {
@@ -174,14 +176,20 @@ function unpack({ strings, items }) {
     runs: spans(runs), estimate: spans(estimate) }))
 }
 
-async function load() {
-  const data = await (await fetch('/usage.json')).json()
+async function readUsage(fresh = false) {
+  const response = await fetch(fresh ? '/usage.json?fresh' : '/usage.json')
+  if (!response.ok) throw Error('Could not load usage')
+  const data = await response.json()
   now = data.now
   limits = data.limits ?? {}
   quotaCommand = data.quotaCommand
   items = every = unpack(data)
   byKey = new Map(every.map(i => [i.key,i]))
   draw()
+}
+
+async function load() {
+  await readUsage()
   addEventListener('popstate',draw)
   addEventListener('change',event => {
     const key = event.target.dataset?.state
@@ -192,6 +200,15 @@ async function load() {
     draw()
   })
   addEventListener('click',event => {
+    const refresh = event.target.closest('.refresh button')
+    if (refresh) {
+      refresh.disabled = true
+      refresh.textContent = 'Refreshing…'
+      return readUsage(true).catch(() => {
+        refresh.textContent = 'Retry refresh'
+        refresh.disabled = false
+      })
+    }
     const log = event.target.closest('[data-line]')
     if (log) return showLog(log)
     const a = event.target.closest('a'), href = a?.getAttribute('href')
