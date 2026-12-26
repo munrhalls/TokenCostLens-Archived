@@ -141,6 +141,7 @@ function picker() {
 }
 
 function draw() {
+  const previous = state
   state = new URLSearchParams(location.search)
   const main = document.querySelector('main'), view = state.get('view') ?? 'biggest'
   document.body.className = state.get('tab') === 'time' ? 'time' : ''
@@ -150,6 +151,13 @@ function draw() {
   if (LIMITS[state.get('period')] && period().name === '24h') state.delete('period')
   main.innerHTML = state.has('pick') ? picker() : !every.length ? shell('<p class="empty">No usage records found. <a href="/about">Check log folders and scan results →</a></p>') : item ? trace(item) : opened && opened() ||
     shell(view === 'trend' ? trend() : view === 'compare' ? compare() : view === 'repeated' ? repeated(period()) : biggest())
+  // Follow a call link, but keep the reader's place when expanding a group.
+  if (item && state.get('pane') === 'calls' && state.has('call') &&
+      ['trace','pane','call'].some(key => previous?.get(key) !== state.get(key))) {
+    const call = main.querySelector('.selected .step')
+    call?.focus({ preventScroll: true })
+    call?.scrollIntoView({ block: 'center' })
+  }
   main.dataset.ready = 1
 }
 
