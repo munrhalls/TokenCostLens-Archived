@@ -141,6 +141,7 @@ function picker() {
 }
 
 function draw() {
+  document.querySelector('.log')?.remove()
   const previous = state
   state = new URLSearchParams(location.search)
   const main = document.querySelector('main'), view = state.get('view') ?? 'biggest'
@@ -165,16 +166,29 @@ function draw() {
 async function showLog(button) {
   document.querySelector('.log')?.remove()
   const { file, line, output } = button.dataset, query = new URLSearchParams({ file, line, ...output && { output } })
-  const answer = await fetch('/log-entry.json?'+query)
-  const found = answer.ok ? await answer.json() : undefined
-  let text = found?.text ?? 'This line is not in the log any more.'
-  try { text = JSON.stringify(JSON.parse(text),null,2) } catch {}
-  const box = document.createElement('div')
+  const box = document.createElement('dialog')
   box.className = 'log'
-  box.innerHTML = spread('<h3>'+(output ? 'Command output' : 'Log entry')+'</h3>'+small(esc(file)+' · line '+(found?.line ?? esc(line))+(found?.cut ? ' · shortened' : '')),'<button class="close" aria-label="Close">×</button>')+'<pre></pre>'
-  box.querySelector('pre').textContent = text
-  box.querySelector('button').onclick = () => box.remove()
+  box.setAttribute('aria-labelledby','log-title')
+  box.innerHTML = spread('<h3 id="log-title">'+(output ? 'Command output' : 'Log entry')+'</h3>'+small('Reading log…'),'<button class="close" aria-label="Close">×</button>')
+  box.querySelector('button').onclick = () => box.close()
+  box.onclose = () => box.remove()
   document.body.append(box)
+  box.showModal()
+
+  const source = box.querySelector('small')
+  try {
+    const answer = await fetch('/log-entry.json?'+query)
+    const found = answer.ok ? await answer.json() : undefined
+    if (!box.open || !box.isConnected) return
+    source.textContent = file+' · line '+(found?.line ?? line)+(found?.cut ? ' · shortened' : '')
+    let text = found?.text ?? 'This line is not in the log any more.'
+    try { text = JSON.stringify(JSON.parse(text),null,2) } catch {}
+    const pre = document.createElement('pre')
+    pre.textContent = text
+    box.append(pre)
+  } catch {
+    source.textContent = 'Could not read the log. Close and try again.'
+  }
 }
 
 function unpack({ strings, items }) {
@@ -228,6 +242,8 @@ async function load() {
     draw()
     if (before !== (state.get('trace') ?? state.get('pick'))) scrollTo(0,0)
   })
-  addEventListener('keydown',e => { if (e.key === 'Escape') document.querySelector('.log')?.remove() ?? document.querySelector('.close')?.click() })
+  addEventListener('keydown',e => {
+    if (e.key === 'Escape' && !document.querySelector('.log[open]')) document.querySelector('main .close')?.click()
+  })
 }
 load().catch(error => { document.querySelector('main').textContent = 'The logs could not be read: '+error.message })
