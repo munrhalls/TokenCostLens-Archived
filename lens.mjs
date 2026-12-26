@@ -44,7 +44,7 @@ export const date = t => at(t,{ day: 'numeric', month: 'short' })
 export const when = t => date(t)+', '+clock(t)
 export const midnight = (t,days = 0) => { const d = new Date(t); return +new Date(d.getFullYear(),d.getMonth(),d.getDate()+days) }
 export const monday = t => midnight(t,-((new Date(t).getDay()+6)%7))
-const dayName = t => { const d = new Date(t); return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n => String(n).padStart(2,'0')).join('-') }
+export const dayName = t => { const d = new Date(t); return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n => String(n).padStart(2,'0')).join('-') }
 
 // `items` holds the prompts of the chosen tool. Claude Code and Codex have separate limits.
 export let now, items, state, byKey
