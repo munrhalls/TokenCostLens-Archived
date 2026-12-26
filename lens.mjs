@@ -97,10 +97,10 @@ function toolRow() {
     // Tool totals cover all work and would conflict with the filtered figure.
     const filtered = state.has('conversation') || state.has('project') || state.has('in')
     const label = fallback ? ' · 24h' : filtered ? '' : '<span class="sum">'+amount(of)+'</span>'
-    return `<a class="${of === tool() ? 'on' : ''}" href="${link({ tool: of, in: undefined, ...of !== tool() && { conversation: undefined }, ...fallback && { period: '24h', unit: undefined } })}">${of ? TOOLS[of] : 'Both'}${label}</a>`
+    return `<a class="${of === tool() ? 'on' : ''}" href="${link({ tool: of, ...of !== tool() && { conversation: undefined, in: undefined }, ...fallback && { period: '24h', unit: undefined } })}">${of ? TOOLS[of] : 'Both'}${label}</a>`
   }).join('')+'</div>'
   const resets = providers.filter(of => !tool() || of === tool()).flatMap(of => Object.entries(LIMITS).filter(([,[key]]) => limits[TOOLS[of]]?.[key]).map(([period,[,label]]) =>
-    `<a class="${of === tool() && period === name ? 'on' : ''}" href="${link({ tool: both ? of : undefined, period, unit: undefined, in: undefined, ...of !== tool() && { conversation: undefined } })}">${tool() ? label[0].toUpperCase()+label.slice(1) : (of === 'claude' ? 'Claude ' : 'Codex ')+label}</a>`))
+    `<a class="${of === tool() && period === name ? 'on' : ''}" href="${link({ tool: both ? of : undefined, period, unit: undefined, ...of !== tool() && { conversation: undefined, in: undefined } })}">${tool() ? label[0].toUpperCase()+label.slice(1) : (of === 'claude' ? 'Claude ' : 'Codex ')+label}</a>`))
   const claude = limits['Claude Code']
   const setup = providers.includes('claude') && (!claude?.five || !claude?.week) && quotaCommand
     ? `<details class="setup"><summary>Show Claude resets</summary>
