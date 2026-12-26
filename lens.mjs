@@ -8,6 +8,7 @@ import { repeated, repeatedOpen } from './lens-repeated.mjs'
 
 // Amounts under a cent are not spelled out.
 export const money = n => n > 0 && n < .01 ? '&lt;1¢' : dollars(n)
+export const costAmount = t => money(t.calls && t.calls === t.unpriced ? undefined : t.dollars)
 export const esc = x => String(x ?? '').replace(/[&<>"']/g,c => '&#'+c.charCodeAt(0)+';')
 export const small = x => '<small>'+x+'</small>'
 export const spread = (a,b,c = '') => '<div class="spread '+c+'"><div>'+a+'</div><div>'+b+'</div></div>'
@@ -75,7 +76,7 @@ const VIEWS = ['biggest','trend','compare','repeated']
 // Each tool with its own amount, and the time since each of its limits last reset.
 function toolRow() {
   const time = state.get('tab') === 'time', name = period().name, providers = used(), both = providers.length > 1
-  const amount = of => { const t = total(cut(of ? every.filter(i => i.provider === TOOLS[of]) : every,period(name,of))); return time ? dur(t.combined) : money(t.dollars) }
+  const amount = of => { const t = total(cut(of ? every.filter(i => i.provider === TOOLS[of]) : every,period(name,of))); return time ? dur(t.combined) : costAmount(t) }
   const tools = !both ? '' : '<div class="switch">'+[undefined,...providers].map(of => {
     const fallback = LIMITS[name] && !limits[TOOLS[of]]?.[LIMITS[name][0]]
     const label = fallback ? ' · 24h' : LIMITS[name] && of !== tool() ? '' : '<span class="sum">'+amount(of)+'</span>'
@@ -135,7 +136,7 @@ function picker() {
   return modal('<h1>Choose a period</h1>','Darker days indicate more usage at API list prices. Click a first and a last day.',
     '<div class="switch">'+choices+'</div><div class="duo">'+month(1)+month(0)+'</div>'+rule+
     spread('<h3>'+(first ? date(period(first).from)+'　→　choose the last day' : when(p.from)+'　→　'+when(p.to))+'</h3>'+small('Local time'),
-      `<div class="flex"><h2>${money(sum.dollars)}</h2><a class="btn primary" href="${link({ pick: undefined, a: undefined })}">Apply range　→</a></div>`),
+      `<div class="flex"><h2>${costAmount(sum)}</h2><a class="btn primary" href="${link({ pick: undefined, a: undefined })}">Apply range　→</a></div>`),
     link({ pick: undefined, a: undefined }))
 }
 

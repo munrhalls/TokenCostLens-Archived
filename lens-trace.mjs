@@ -2,7 +2,7 @@
 import { moneyParts, share } from './costs.mjs'
 import { cut, split, total } from './totals.mjs'
 import { repeatedRun } from './lens-repeated.mjs'
-import { byKey, clock, closed, count, date, dur, esc, items, link, marked, meter, modal, money, period, ribbon, right, rule, small, spread, stat, state, when } from './lens.mjs'
+import { byKey, clock, closed, costAmount, count, date, dur, esc, items, link, marked, meter, modal, money, period, ribbon, right, rule, small, spread, stat, state, when } from './lens.mjs'
 
 const KIND = ['Cache reads','Cache writes','New input','Output']
 const price = c => c.parts ? money(c.dollars) : 'no price'
@@ -15,7 +15,7 @@ function chain(item) {
   const n = session.indexOf(item)
   const box = (head,i,cls = '') => `<${i && i !== item ? `a href="${link({ trace: i.key, call: undefined, open: undefined })}"` : 'div'} class="${cls}" style="flex:1;min-width:0">${small(head)}<div class="clip">${i ? esc(i.prompt.slice(0,300)) : '—'}</div></${i && i !== item ? 'a' : 'div'}>`
   if (n < 0) return ''
-  return '<div class="chain">'+box('Conversation started with',session[0])+'→'+box('Previous prompt',session[n-1])+'→'+box('Selected prompt · '+money(total([item]).dollars),item,'selected')+'</div>'
+  return '<div class="chain">'+box('Conversation started with',session[0])+'→'+box('Previous prompt',session[n-1])+'→'+box('Selected prompt · '+costAmount(total([item])),item,'selected')+'</div>'
 }
 
 // Calls in order, one bar each.
@@ -43,12 +43,12 @@ function selectedCost(item,sum) {
   const selected = total(selection)
   if (selected.calls === sum.calls) return ''
   const scope = p.label+(model ? ' · '+model : '')
-  const amount = t => money(t.calls && t.calls === t.unpriced ? undefined : t.dollars)
-  return `<div class="scope">${esc(scope)} · <b>${amount(selected)}</b> · ${count(selected.calls,'call')}<br>Whole prompt · <b>${amount(sum)}</b> · ${count(sum.calls,'call')}</div>`
+  return `<div class="scope">${esc(scope)} · <b>${costAmount(selected)}</b> · ${count(selected.calls,'call')}<br>Whole prompt · <b>${costAmount(sum)}</b> · ${count(sum.calls,'call')}</div>`
 }
 
 function overview(item,calls,peak,sum) {
   if (!calls.length) return '<p>No AI calls are recorded for this prompt.</p>'
+  if (sum.calls === sum.unpriced) return '<p>No list price is available for these calls.</p>'+callList(item,calls,peak)
   const big = calls[peak], part = sum.dollars ? (big.dollars ?? 0)/sum.dollars : 0
   if (calls.length === 1 || part > .6) return '<h2>One call accounted for <span class="accent">'+share(part,1)+'</span> of this prompt.</h2>'+small(count(calls.length,'AI call'))+
     ribbon([big.dollars ?? 0],sum.dollars-(big.dollars ?? 0))+spread('<b>Call '+(peak+1)+'　'+price(big)+'</b>',calls.length > 1 ? 'Other calls '+money(sum.dollars-big.dollars) : '')+rule+
@@ -63,7 +63,7 @@ function callList(item,calls,peak) {
   const opened = new Set((state.get('open') ?? '').split(',').filter(Boolean).map(Number))
   const shown = new Set([0,1,2,3,4,5,peak-1,peak,peak+1,current-1,current,current+1,calls.length-1])
   const step = (i) => {
-    const c = calls[i], line = `<a class="step" href="${link({ call: i+1 })}"><div>${i+1}</div><div class="clip">${stepName(c)}${i === peak ? '　·　Largest call' : ''}</div>${meter((c.dollars ?? 0)/max)}${right(price(c))}</a>`
+    const c = calls[i], line = `<a class="step" href="${link({ call: i+1 })}"><div>${i+1}</div><div class="clip">${stepName(c)}${i === peak && c.parts ? '　·　Largest call' : ''}</div>${meter((c.dollars ?? 0)/max)}${right(price(c))}</a>`
     if (i !== current) return line
     const parts = c.parts ? moneyParts(c.parts,c.dollars).map((v,k) => KIND[k]+' '+(c.parts[k] > 0 && c.parts[k] < .01 ? '&lt;1¢' : html(v))).join('　/　') : 'No list price for '+esc(c.model ?? 'this model')
     const tools = c.tools.map(t => '<div class="spread" style="margin-top:8px"><div class="clip">'+small(esc(t.name)+'　'+esc(t.argument))+'</div><div>'+(t.end === undefined ? '' : logButton('View command output',t,c.file,t.id))+'</div></div>').join('')
@@ -75,7 +75,8 @@ function callList(item,calls,peak) {
     while (j < calls.length && !shown.has(j)) j++
     if (j-i > 2 && !opened.has(i)) {
       const group = calls.slice(i,j)
-      rows += `<a class="step" href="${link({ open: [...opened,i].join(',') })}"><div>⌄</div><div>Calls ${i+1}–${j}　·　Show ${j-i} calls</div><div></div>${right(money(group.reduce((a,c) => a+(c.dollars ?? 0),0)))}</a>`
+      const subtotal = group.some(c => c.parts) ? group.reduce((a,c) => a+(c.dollars ?? 0),0) : undefined
+      rows += `<a class="step" href="${link({ open: [...opened,i].join(',') })}"><div>⌄</div><div>Calls ${i+1}–${j}　·　Show ${j-i} calls</div><div></div>${right(money(subtotal))}</a>`
       i = j
     } else { for (const end = Math.max(j,i+1); i < end; i++) rows += step(i) }
   }
@@ -150,9 +151,10 @@ export function trace(found) {
   const text = item.kind === 'prompt' ? item.prompt : 'Work outside a conversation'+(item.prompt ? '\nFirst text: '+item.prompt : '')
   const runtime = item.runs.length ? (pane === 'time' || pane === 'elapsed' ? recordedMark(sum) : dur(sum.recorded))+' recorded runtime'+(sum.combined > sum.recorded+1 ? ', ≈'+dur(sum.combined)+' in all' : '') : sum.combined ? '≈'+dur(sum.combined)+' estimated runtime' : 'Runtime —'
   const scope = selectedCost(item,sum)
+  const priceLabel = !sum.unpriced ? ' at API list prices' : sum.calls > sum.unpriced ? ' for priced calls' : ''
   const sub = [esc(item.project ?? 'Unknown project'),esc(item.provider),when(item.start),runtime,
     marked('prompt.calls',sum.calls,sum.calls.toLocaleString('en-US'))+' AI call'+(sum.calls === 1 ? '' : 's'),
-    marked('prompt.dollars',sum.dollars,money(sum.dollars))+' at API list prices'+(sum.unpriced ? ' · '+count(sum.unpriced,'call')+' without a price' : '')].join(' <span class="sep">/</span> ')
+    marked('prompt.dollars',sum.dollars,costAmount(sum))+priceLabel+(sum.unpriced ? ' · '+count(sum.unpriced,'call')+' without a price' : '')].join(' <span class="sep">/</span> ')
   const tabs = '<div class="switch" style="display:inline-flex;margin-bottom:22px">'+PANES.map(([key,label]) => `<a class="${key === pane ? 'on' : ''}" href="${link({ pane: key, open: undefined })}">${label}</a>`).join('')+'</div>'
   // A run opened from Repeated keeps the way back.
   if (state.has('from') && pane === 'overview') return repeatedRun(item,scope+tabs)
