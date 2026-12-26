@@ -191,7 +191,7 @@ function loggedUsage(u, flag) {
 
 export function transcript(buffer, id, findings = []) {
   const trace = { id, provider: 'Claude Code' }
-  const turns = []
+  const turns = [], resets = []
   function report(line, rule, field) {
     findings.push({ provider: trace.provider, trace: id, line, rule, field })
   }
@@ -228,6 +228,15 @@ export function transcript(buffer, id, findings = []) {
     cut = null
   }
   for (const r of messages(buffer, report)) {
+    // /usage is a local command. Keep only the two account-wide reset times.
+    if (r.type === 'system' && r.subtype === 'local_command' && r.commandRun?.command === 'usage') {
+      const limits = r.usageReport?.rate_limits?.limits, time = Date.parse(r.timestamp)
+      if (Array.isArray(limits) && Number.isFinite(time)) for (const limit of limits) {
+        const name = limit?.kind === 'session' ? 'five' : limit?.kind === 'weekly_all' ? 'week' : undefined
+        const reset = typeof limit?.resets_at === 'string' ? Date.parse(limit.resets_at) : NaN
+        if (name && limit.scope == null && Number.isFinite(reset)) resets.push({ name, time, reset })
+      }
+    }
     if (r.type === 'ai-title') trace.title = r.aiTitle
     if (r.type === 'custom-title') customTitle = r.customTitle
     if (r.type === 'cost-state') counter = r.modelUsage
@@ -356,11 +365,11 @@ export function transcript(buffer, id, findings = []) {
     }
   }
   trace.title = customTitle || trace.title || turns.find(t => t.prompt)?.prompt.split('\n')[0].slice(0,90) || id
-  return { trace, turns, counter, continues, continuedIn, typed: typed.result }
+  return { trace, turns, counter, continues, continuedIn, resets, typed: typed.result }
 }
 
 // `logs` receives what the second reader found, for accuracy.mjs. `typed` receives what prompts.mjs needs.
-export async function readClaude(findings = [], directory = join(claudeHome(), 'projects'), logs = [], typed) {
+export async function readClaude(findings = [], directory = join(claudeHome(), 'projects'), logs = [], typed, resets) {
   const sessions = [], withSubagents = new Set()
   for (const path of await logFiles(directory, 'Claude Code', findings)) {
     if (!path.endsWith('.jsonl')) continue
@@ -374,6 +383,7 @@ export async function readClaude(findings = [], directory = join(claudeHome(), '
       return { ...transcript(bytes, id, found), log: claudeLog(bytes, id) }
     }), 'Claude Code', id, findings)
     if (!log) continue
+    for (const reset of log.value.resets) resets?.push(reset)
     logs.push({ provider: 'Claude Code', id, ...log.value.log })
     findings.push(...log.findings)
     if (log.value.turns.length || log.value.continuedIn.length || log.value.typed.runs.length) sessions.push({ ...log.value, file, parent, findings: log.findings })
