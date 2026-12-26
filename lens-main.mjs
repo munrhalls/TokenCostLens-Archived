@@ -1,7 +1,7 @@
 // Biggest costs, Longest runs and Trend.
 import { share } from './costs.mjs'
 import { buckets, cut, edges, rank, total } from './totals.mjs'
-import { arrow, clock, costAmount, priceLabel, count, date, dur, esc, items, link, marked, meter, midnight, money, monday, now, panel, period, ribbon, right, rule, small, spread, stat, state, tokenCosts, when } from './lens.mjs'
+import { arrow, clock, costAmount, priceLabel, count, date, dayName, dur, esc, items, link, marked, meter, midnight, money, monday, now, panel, period, ribbon, right, rule, small, spread, stat, state, tokenCosts, when } from './lens.mjs'
 
 const COST_NOTE = 'Usage at API list prices · Your subscription bill and limits are separate.'
 const TIME_NOTE = 'Runtime adds up across prompts. Overlapping runs can count more than once.'
@@ -105,7 +105,15 @@ export function biggest() {
   let inside = cut(items,p)
   if (only) inside = grouped(inside,by).get(only) ?? []
   const sum = total(inside), chip = !only ? '' : `<div class="chip"><b class="clip">${GROUPS[by].slice(0,-1)}: ${esc(groupName(only,by).slice(0,300))}</b><a href="${link({ in: undefined, all: undefined })}">All ${GROUPS[by].toLowerCase()}　×</a></div>`
-  if (!inside.length) return chip+'<p class="empty">No usage in this period.</p>'
+  if (!inside.length) {
+    let latest = 0
+    for (const item of only ? grouped(items,by).get(only) ?? [] : items) {
+      for (const call of item.calls) latest = Math.max(latest,call.time)
+      for (const run of [...item.runs,...item.estimate]) latest = Math.max(latest,run.to-1)
+    }
+    const jump = latest ? ` <a href="${link({ period: dayName(latest), unit: undefined })}">View latest activity · ${date(latest)} →</a>` : ''
+    return chip+'<p class="empty">No usage in this period.'+jump+'</p>'
+  }
   const field = time ? 'combined' : 'dollars'
   const typed = inside.filter(i => i.kind === 'prompt'), outside = rank(inside.filter(i => i.kind !== 'prompt'),field)
   const ranked = rank(time ? typed.filter(i => i.runs.length) : typed,field)
