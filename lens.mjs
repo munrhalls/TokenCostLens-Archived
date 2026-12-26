@@ -9,6 +9,9 @@ import { repeated, repeatedOpen } from './lens-repeated.mjs'
 // Amounts under a cent are not spelled out.
 export const money = n => n > 0 && n < .01 ? '&lt;1¢' : dollars(n)
 export const costAmount = t => money(t.calls && t.calls === t.unpriced ? undefined : t.dollars)
+export const priceLabel = t => t.unpriced
+  ? t.calls === t.unpriced ? 'No list prices available' : 'Partial total at API list prices'
+  : 'Usage at API list prices'
 export const esc = x => String(x ?? '').replace(/[&<>"']/g,c => '&#'+c.charCodeAt(0)+';')
 export const small = x => '<small>'+x+'</small>'
 export const spread = (a,b,c = '') => '<div class="spread '+c+'"><div>'+a+'</div><div>'+b+'</div></div>'
@@ -83,7 +86,7 @@ const VIEWS = ['biggest','trend','compare','repeated']
 // Each tool with its own amount, and the time since each of its limits last reset.
 function toolRow() {
   const time = state.get('tab') === 'time', name = period().name, providers = used(), both = providers.length > 1
-  const amount = of => { const t = total(cut(of ? every.filter(i => i.provider === TOOLS[of]) : every,period(name,of))); return time ? dur(t.combined) : costAmount(t) }
+  const amount = of => { const t = total(cut(of ? every.filter(i => i.provider === TOOLS[of]) : every,period(name,of))); return time ? dur(t.combined) : costAmount(t)+(t.unpriced && t.calls > t.unpriced ? ' · partial' : '') }
   const tools = !both ? (providers.length ? '<b>'+TOOLS[providers[0]]+'</b>' : '') : '<div class="switch">'+[undefined,...providers].map(of => {
     const fallback = LIMITS[name] && !limits[TOOLS[of]]?.[LIMITS[name][0]]
     const label = fallback ? ' · 24h' : '<span class="sum">'+amount(of)+'</span>'

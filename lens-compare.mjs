@@ -140,6 +140,11 @@ function chronological(s,list,choose) {
   return chart('At API list prices','dollars',money,'#bc392d')+chart('Combined runtime','combined',dur,'#14284b')
 }
 
+function missingPrices(list) {
+  const missing = list.reduce((n,p) => n+p.sum.unpriced,0)
+  return missing ? '<p>'+small('Costs exclude '+count(missing,'call')+' without a list price across these periods.')+'</p>' : ''
+}
+
 function allPeriods(s) {
   const list = periods(s,false)
   if (!list.length) return nothing(s)
@@ -148,7 +153,7 @@ function allPeriods(s) {
   const headline = s.unit === 'weeks' && last && mean
     ? 'The week of '+date(list.at(-1).from)+' had '+(last/mean).toFixed(1)+'× the '+(s.time ? 'runtime' : 'usage')+' of the '+(before.length === 1 ? 'week' : before.length+' weeks’ average')+' before.'
     : fmt(sum)+' in '+count(list.length,'complete '+s.word)+'.'
-  return panel(small('Complete '+s.word+'s only, through '+date(list.at(-1).to-1)+'　·　All usage')+rule+'<h2>'+headline+'</h2>'+small(s.unit === 'weeks' ? fmt(sum)+' Monday to Friday in all' : 'Cost at API list prices and combined runtime')+
+  return panel(missingPrices(list)+small('Complete '+s.word+'s only, through '+date(list.at(-1).to-1)+'　·　All usage')+rule+'<h2>'+headline+'</h2>'+small(s.unit === 'weeks' ? fmt(sum)+' Monday to Friday in all' : 'Cost at API list prices and combined runtime')+
     '<div style="margin:28px 0 0">'+chronological(s,list,false)+'</div>')+'<div class="foot">'+small(s.time ? 'Runtime adds up across prompts and can include estimates. Overlapping runs can count more than once.' : 'Usage at API list prices · Your subscription bill and limits are separate.')+'</div>'
 }
 
@@ -158,7 +163,7 @@ const nothing = s => panel('<h2>No complete '+s.word+' in this period</h2>'+smal
 function differences(s) {
   const list = periods(s,true), f = filters(list), m = match(s,list,f)
   const select = (key,value,values,text) => `<select class="btn" data-state="${key}" aria-label="${key}">`+[...new Set([...values,value])].sort((a,b) => a-b).map(v => `<option value="${v}"${v === value ? ' selected' : ''}>${text(v)}</option>`).join('')+'</select>'
-  const bar1 = '<div class="spread match"><div class="flex wrap"><b>Prompt counts</b>'+select('gap',f.gap,[0,10,20,30,50],v => 'Gap ≤ '+v+'%')+select('least',f.least,[1,5,10,20,50,100],v => v.toLocaleString('en-US')+'+ prompts')+
+  const bar1 = (s.time ? '' : missingPrices(list))+'<div class="spread match"><div class="flex wrap"><b>Prompt counts</b>'+select('gap',f.gap,[0,10,20,30,50],v => 'Gap ≤ '+v+'%')+select('least',f.least,[1,5,10,20,50,100],v => v.toLocaleString('en-US')+'+ prompts')+
     (s.time ? '<span class="badge">90%+ timed</span>' : '')+(s.unit === 'weeks' ? '<span class="badge">Active days ±1</span>' : '')+'</div><div><details class="how"><summary>'+small('How matching works')+'</summary><p>'+small('Two complete '+s.word+'s are compared when both have at least the chosen number of typed prompts and the smaller count is within the chosen gap of the larger. By default the number is half the median of the active ones. Weeks may differ by one active day. Time needs recorded durations for 90% of runs on each side. Similar counts say nothing about the work being alike.')+'</p></details></div></div>'
   if (!list.length) return bar1+nothing(s)
   if (!m.pairs.length) {
@@ -211,7 +216,7 @@ export function comparePair() {
     .map(([i,t]) => `<a class="item" data-open="prompt" href="${link({ trace: i.key, slice: p.from+'-'+p.to, pane: s.time ? 'time' : 'overview' })}"><div class="clip">${esc(i.prompt.slice(0,300))}</div><div></div><div class="right">${s.time && !i.runs.length ? '—' : s.fmt(t[s.field])}</div></a>`).join('')+
     (p.inside.length > 20 ? small('20 highest of '+p.inside.length.toLocaleString('en-US')) : '')+'</div>'
   return modal(`<a href="${close}">${small('←　Biggest differences')}</a>`+'<h1>'+name(x,s.unit)+' vs '+name(y,s.unit)+'</h1>','Typed prompts　·　'+(s.time ? 'Recorded runtime' : 'API list prices'),
-    '<div data-shows="pair"><div class="amount">'+signed(diff,s.fmt)+'</div>'+table('breakdown',facts)+parts+
+    (s.time ? '' : missingPrices([x,y]))+'<div data-shows="pair"><div class="amount">'+signed(diff,s.fmt)+'</div>'+table('breakdown',facts)+parts+
     '<div class="tail">'+spread(small(excluded),`<a class="btn primary" href="${link({ runs: runs ? undefined : 1 })}">${runs ? 'Hide prompts' : 'Compare prompts　→'}</a>`)+'</div>'+
     (runs ? '<div class="duo sides">'+column(x)+column(y)+'</div>' : '')+'</div>',close)
 }
