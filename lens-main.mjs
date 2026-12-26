@@ -32,7 +32,8 @@ function runWindow(item,most) {
 function promptRow(item,n,time,all,most) {
   const t = total([item]), largest = Math.max(0,...item.calls.map(c => c.dollars ?? 0))
   const detail = time ? runWindow(item,most) : spark(item.calls.map(c => c.dollars ?? 0))+small(count(item.calls.length,'call')+(t.dollars ? ' · Largest '+share(largest,t.dollars) : ''))
-  return row([n,'<h3 class="clip">'+esc(name(item).slice(0,300))+'</h3><small class="clip">'+project(item)+'</small>',detail,
+  const context = [when(item.start),esc(item.provider),project(item)].join(' · ')
+  return row([n,'<h3 class="clip">'+esc(name(item).slice(0,300))+'</h3><small class="clip">'+context+'</small>',detail,
     right(time ? rowCost(t) : runtime(item)),
     right('<span class="value">'+(time ? runtime(item) : costAmount(t))+'</span>'+(time || !all || t.calls === t.unpriced ? '' : small(share(t.dollars,all)))+(time ? '' : partial(t))),arrow],
     'row','a',` data-open="prompt" href="${open(item)}"`)
