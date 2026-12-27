@@ -1,4 +1,6 @@
-# TokenCostLens
+# TokenCostLens Archived
+
+This is the first version, built 20-27 December 2026. It is no longer developed. The current one is [TokenCostLens](https://github.com/munrhalls/TokenCostLens).
 
 **See what each prompt you typed in Claude Code and Codex CLI cost at list price, down to the AI call and the kind of token. On Windows, macOS and Linux, and only on your computer.**
 
@@ -17,8 +19,8 @@ The dollars are tokens × published price. They are not your bill and not your l
 ## Run locally
 
 ```bash
-git clone https://github.com/munrhalls/TokenCostLens.git
-cd TokenCostLens
+git clone https://github.com/munrhalls/TokenCostLens-Archived.git
+cd TokenCostLens-Archived
 node server.mjs
 ```
 
